@@ -66,6 +66,9 @@ graph TD
 
 ```text
 handwritten-digital-recognition-system/
+├── .agents/
+│   └── skills/
+│       └── handwritten-ocr/      # Portable Agent Skill (npx skills add ready)
 ├── .github/
 │   └── workflows/
 │       ├── ci.yml                # Backend pytest & frontend ESLint/Vite CI
@@ -172,6 +175,18 @@ npm run build
 ## 🚀 Speeding Up Startup: Offline Mode
 
 Once `microsoft/trocr-base-handwritten` is cached locally, set `HF_HUB_OFFLINE=1` in `.env` to bypass Hugging Face Hub version checks and load models in under 2 seconds.
+
+---
+
+## 🤖 Use as an AI Agent Skill
+
+HDRS includes a portable, audited Agent Skill (`handwritten-ocr`) in [`.agents/skills/handwritten-ocr/`](.agents/skills/handwritten-ocr/SKILL.md) compatible with **Antigravity**, **Claude Code**, **Cursor**, **Codex**, and the open Agent Skills CLI:
+
+```bash
+npx skills add Rishisharma029/handwritten-digital-recognition-system
+```
+
+Once installed, your AI assistant can automatically transcribe handwritten notes, clean dark/rotated scans, run batch folder OCR, and export to PDF, DOCX, Markdown, TXT, or JSON via [`scripts/ocr_cli.py`](.agents/skills/handwritten-ocr/scripts/ocr_cli.py).
 
 ---
 
