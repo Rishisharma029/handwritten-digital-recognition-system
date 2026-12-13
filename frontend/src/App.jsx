@@ -15,21 +15,17 @@ import { applyTheme, loadSettings, saveSettings } from "./utils/settings";
 function NotFound() {
   return (
     <div style={{ textAlign: "center", marginTop: "80px", padding: "24px" }}>
-      <h1 className="gradient-text" style={{ fontSize: "64px", fontWeight: 900 }}>
-        404
-      </h1>
-      <h2 style={{ color: "var(--text-primary)", marginBottom: "12px" }}>
-        Page Not Found
-      </h2>
-      <p style={{ color: "var(--text-secondary)", marginBottom: "24px" }}>
+      <h1 style={{ fontSize: "56px", fontWeight: 700, color: "var(--accent)" }}>404</h1>
+      <h2 style={{ color: "var(--text-primary)", marginBottom: "10px" }}>Page Not Found</h2>
+      <p style={{ color: "var(--text-muted)", marginBottom: "24px" }}>
         The page you requested does not exist.
       </p>
       <Link
         to="/"
         style={{
           padding: "10px 22px",
-          borderRadius: "10px",
-          background: "linear-gradient(135deg, var(--accent), #4f46e5)",
+          borderRadius: "8px",
+          background: "var(--accent)",
           color: "#fff",
           fontWeight: 600,
           fontSize: "14px",
@@ -56,7 +52,7 @@ export default function App() {
 
   const toggleTheme = () => {
     const curr = loadSettings();
-    const nextTheme = curr.theme === "light" ? "dark" : "light";
+    const nextTheme = curr.theme === "dark" ? "light" : "dark";
     saveSettings({ ...curr, theme: nextTheme });
     setTheme(nextTheme);
   };
@@ -69,7 +65,6 @@ export default function App() {
           minHeight: "100vh",
           background: "var(--bg-base)",
           color: "var(--text-primary)",
-          transition: "background 0.25s ease, color 0.25s ease",
         }}
       >
         <Sidebar />
@@ -77,7 +72,7 @@ export default function App() {
         <div style={{ flex: 1, display: "flex", flexDirection: "column", minWidth: 0 }}>
           <Navbar theme={theme} onToggleTheme={toggleTheme} />
 
-          <main style={{ flex: 1, padding: "12px 0 40px" }}>
+          <main style={{ flex: 1, padding: "24px" }}>
             <Routes>
               <Route path="/" element={<Home />} />
               <Route path="/upload" element={<Upload />} />

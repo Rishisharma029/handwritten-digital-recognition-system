@@ -1,9 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Camera, X } from "lucide-react";
 
-/**
- * Webcam / device camera capture modal for scanning handwritten notes directly.
- */
 export default function CameraModal({ open, onClose, onCapture }) {
   const videoRef = useRef(null);
   const streamRef = useRef(null);
@@ -77,65 +74,45 @@ export default function CameraModal({ open, onClose, onCapture }) {
       style={{
         position: "fixed",
         inset: 0,
-        zIndex: 1000,
-        background: "rgba(0,0,0,0.75)",
-        backdropFilter: "blur(8px)",
+        zIndex: 1100,
+        background: "rgba(0,0,0,0.65)",
         display: "flex",
         alignItems: "center",
         justifyContent: "center",
         padding: "20px",
       }}
     >
-      <div
-        style={{
-          width: "100%",
-          maxWidth: "620px",
-          background: "var(--bg-surface)",
-          border: "1px solid var(--border)",
-          borderRadius: "18px",
-          overflow: "hidden",
-          boxShadow: "var(--shadow-lg)",
-        }}
-      >
+      <div className="classic-card" style={{ width: "100%", maxWidth: "600px", overflow: "hidden" }}>
         <div
           style={{
             display: "flex",
             alignItems: "center",
             justifyContent: "space-between",
-            padding: "16px 20px",
+            padding: "14px 18px",
             borderBottom: "1px solid var(--border)",
+            background: "var(--bg-chrome)",
+            color: "#ffffff",
           }}
         >
-          <span style={{ fontWeight: 700, fontSize: "15px", color: "var(--text-primary)" }}>
-            Capture Handwritten Page
-          </span>
+          <span style={{ fontWeight: 700, fontSize: "15px" }}>Capture Handwritten Page</span>
           <button
             onClick={onClose}
             aria-label="Close camera"
-            style={{
-              background: "var(--bg-glass)",
-              border: "1px solid var(--border)",
-              color: "var(--text-secondary)",
-              borderRadius: "8px",
-              padding: "6px",
-              display: "flex",
-            }}
+            style={{ background: "none", border: "none", color: "#fff", display: "flex" }}
           >
-            <X size={16} />
+            <X size={18} />
           </button>
         </div>
 
         <div style={{ padding: "16px", background: "#000" }}>
           {error ? (
-            <div style={{ color: "#f87171", textAlign: "center", padding: "48px 16px" }}>
-              {error}
-            </div>
+            <div style={{ color: "#f87171", textAlign: "center", padding: "48px 16px" }}>{error}</div>
           ) : (
             <video
               ref={videoRef}
               playsInline
               muted
-              style={{ width: "100%", maxHeight: "380px", borderRadius: "10px", display: "block" }}
+              style={{ width: "100%", maxHeight: "380px", borderRadius: "8px", display: "block" }}
             />
           )}
         </div>
@@ -145,18 +122,18 @@ export default function CameraModal({ open, onClose, onCapture }) {
             display: "flex",
             justifyContent: "flex-end",
             gap: "10px",
-            padding: "14px 20px",
+            padding: "14px 18px",
             borderTop: "1px solid var(--border)",
           }}
         >
           <button
             onClick={onClose}
             style={{
-              padding: "9px 16px",
-              borderRadius: "9px",
-              background: "var(--bg-glass)",
-              border: "1px solid var(--border)",
-              color: "var(--text-secondary)",
+              padding: "8px 16px",
+              borderRadius: "8px",
+              background: "var(--bg-elevated)",
+              border: "1px solid var(--border-strong)",
+              color: "var(--text-primary)",
               fontWeight: 600,
               fontSize: "13px",
             }}
@@ -170,9 +147,10 @@ export default function CameraModal({ open, onClose, onCapture }) {
               display: "inline-flex",
               alignItems: "center",
               gap: "8px",
-              padding: "9px 18px",
-              borderRadius: "9px",
-              background: "linear-gradient(135deg, var(--accent), #4f46e5)",
+              padding: "8px 18px",
+              borderRadius: "8px",
+              border: "none",
+              background: "var(--accent)",
               color: "#fff",
               fontWeight: 600,
               fontSize: "13px",

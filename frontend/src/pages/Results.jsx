@@ -1,15 +1,5 @@
 import React, { useEffect, useState } from "react";
 import { Link, useLocation, useSearchParams } from "react-router-dom";
-import {
-  Check,
-  Copy,
-  Edit3,
-  GitCompare,
-  Layers,
-  Plus,
-  Save,
-  Upload as UploadIcon,
-} from "lucide-react";
 import BoundingBoxOverlay from "../components/BoundingBoxOverlay";
 import ConfidenceMeter from "../components/ConfidenceMeter";
 import ExportButton from "../components/ExportButton";
@@ -39,7 +29,7 @@ export default function Results() {
 
   const [selectedIdx, setSelectedIdx] = useState(0);
   const [editedText, setEditedText] = useState("");
-  const [activeTab, setActiveTab] = useState("edit"); // "edit" | "compare" | "lines"
+  const [activeTab, setActiveTab] = useState("edit");
   const [activeLine, setActiveLine] = useState(null);
   const [copied, setCopied] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -54,7 +44,6 @@ export default function Results() {
       .catch(() => setBackendOnline(false));
   }, []);
 
-  // Load directly by ?id= if navigated from URL or refresh on history item
   useEffect(() => {
     const idParam = searchParams.get("id");
     if (!idParam || location.state?.result) return;
@@ -81,37 +70,31 @@ export default function Results() {
   if (!activeResult) {
     return (
       <div
-        className="glass-card"
+        className="classic-card"
         style={{
-          maxWidth: "560px",
-          margin: "72px auto",
-          padding: "48px 36px",
+          maxWidth: "540px",
+          margin: "60px auto",
+          padding: "40px 32px",
           textAlign: "center",
-          animation: "bounce-in 0.45s ease both",
         }}
       >
-        <h2 style={{ fontSize: "22px", fontWeight: 700, color: "var(--text-primary)", marginBottom: "10px" }}>
-          No Active Recognition Result
-        </h2>
-        <p style={{ color: "var(--text-secondary)", lineHeight: 1.7, marginBottom: "28px", fontSize: "14px" }}>
-          Upload a handwritten image, PDF, or try one of the built-in sample notes to inspect extracted text here.
+        <h2 style={{ fontSize: "22px", fontWeight: 700, marginBottom: "10px" }}>No Results Yet</h2>
+        <p style={{ color: "var(--text-secondary)", marginBottom: "24px", fontSize: "14px" }}>
+          Upload a handwritten image, PDF, or sample note to view extracted text here.
         </p>
         <Link
           to="/upload"
           style={{
-            display: "inline-flex",
-            alignItems: "center",
-            gap: "8px",
-            padding: "13px 26px",
-            background: "linear-gradient(135deg, var(--accent), #4f46e5)",
-            color: "#fff",
-            borderRadius: "12px",
-            fontWeight: 700,
+            display: "inline-block",
+            padding: "11px 22px",
+            background: "var(--accent)",
+            color: "#ffffff",
+            borderRadius: "8px",
+            fontWeight: 600,
             fontSize: "14px",
-            boxShadow: "0 6px 20px var(--accent-glow)",
           }}
         >
-          <UploadIcon size={16} /> Upload an Image
+          Upload an Image
         </Link>
       </div>
     );
@@ -137,7 +120,7 @@ export default function Results() {
       setCopied(true);
       setTimeout(() => setCopied(false), 1800);
     } catch {
-      alert("Unable to copy to clipboard.");
+      alert("Unable to copy text.");
     }
   };
 
@@ -153,10 +136,10 @@ export default function Results() {
 
       if (activeResult.isLocal || String(activeResult.id || "").startsWith("local-")) {
         updateLocalHistoryItem(activeResult.id, editedText);
-        setSaveMessage("Saved to browser history!");
+        setSaveMessage("Saved to browser history.");
       } else if (activeResult.id && backendOnline) {
         await updateHistory(activeResult.id, editedText);
-        setSaveMessage("Saved changes to database!");
+        setSaveMessage("Saved changes to database.");
       } else {
         setSaveMessage("Saved locally for export.");
       }
@@ -169,72 +152,64 @@ export default function Results() {
   };
 
   const stats = [
-    { label: "Engine", value: engine },
+    { label: "OCR Engine", value: engine },
     { label: "Language", value: language },
-    { label: "Time", value: `${processingTime}s` },
+    { label: "Processing Time", value: `${processingTime} sec` },
     { label: "Pages", value: pageCount },
     { label: "Words", value: editedText.split(/\s+/).filter(Boolean).length.toLocaleString() },
-    { label: "Lines", value: editedText.split("\n").filter(Boolean).length.toLocaleString() },
+    { label: "Characters", value: editedText.length.toLocaleString() },
   ];
 
   return (
-    <div style={{ maxWidth: "1140px", margin: "0 auto", padding: "24px", animation: "fadeIn 0.4s ease both" }}>
-      {/* Header */}
+    <div style={{ maxWidth: "1140px", margin: "12px auto", padding: "8px" }}>
       <div
         style={{
           display: "flex",
-          alignItems: "center",
           justifyContent: "space-between",
-          marginBottom: "22px",
-          flexWrap: "wrap",
+          alignItems: "center",
+          marginBottom: "20px",
           gap: "12px",
+          flexWrap: "wrap",
         }}
       >
         <div>
-          <h1 style={{ fontSize: "28px", fontWeight: 800, color: "var(--text-primary)", marginBottom: "4px" }}>
-            OCR Results
-          </h1>
-          <p style={{ color: "var(--text-muted)", fontSize: "13px" }}>
+          <h1 style={{ fontSize: "28px", fontWeight: 700, marginBottom: "4px" }}>OCR Results</h1>
+          <p style={{ color: "var(--text-muted)", fontSize: "14px" }}>
             {filename}
-            {activeResult.model_variant ? ` · ${activeResult.model_variant}` : ""}
+            {activeResult.model_variant ? ` (${activeResult.model_variant})` : ""}
           </p>
         </div>
 
         <Link
           to="/upload"
           style={{
-            display: "inline-flex",
-            alignItems: "center",
-            gap: "6px",
             padding: "10px 18px",
-            background: "var(--bg-glass)",
-            border: "1px solid var(--border)",
-            color: "var(--text-secondary)",
-            borderRadius: "10px",
+            background: "var(--accent)",
+            color: "#ffffff",
+            borderRadius: "8px",
             fontWeight: 600,
-            fontSize: "13px",
+            fontSize: "14px",
           }}
         >
-          <Plus size={15} /> New Scan
+          Recognize Another
         </Link>
       </div>
 
       {/* Batch Tabs */}
       {batchResults.length > 1 && (
-        <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", marginBottom: "18px" }}>
+        <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", marginBottom: "16px" }}>
           {batchResults.map((b, i) => (
             <button
               key={`${b.filename}-${i}`}
               onClick={() => setSelectedIdx(i)}
               style={{
                 padding: "7px 14px",
-                borderRadius: "9px",
-                fontSize: "12px",
+                borderRadius: "8px",
+                fontSize: "13px",
                 fontWeight: 600,
-                background: i === selectedIdx ? "rgba(99,102,241,0.18)" : "var(--bg-glass)",
-                border:
-                  i === selectedIdx ? "1px solid rgba(99,102,241,0.4)" : "1px solid var(--border)",
-                color: i === selectedIdx ? "var(--accent-light)" : "var(--text-secondary)",
+                background: i === selectedIdx ? "var(--accent)" : "var(--bg-surface)",
+                border: "1px solid var(--border-strong)",
+                color: i === selectedIdx ? "#fff" : "var(--text-primary)",
               }}
             >
               {i + 1}. {b.filename}
@@ -243,47 +218,48 @@ export default function Results() {
         </div>
       )}
 
-      {/* Stats */}
+      {/* Classic InfoCards */}
       <div
         style={{
           display: "grid",
-          gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))",
-          gap: "10px",
-          marginBottom: "20px",
+          gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))",
+          gap: "12px",
+          marginBottom: "18px",
         }}
       >
         {stats.map((s) => (
-          <div key={s.label} className="glass-card" style={{ padding: "14px 16px" }}>
-            <div style={{ fontSize: "11px", color: "var(--text-muted)", marginBottom: "4px" }}>
+          <div
+            key={s.label}
+            style={{
+              background: "var(--bg-surface)",
+              padding: "14px",
+              borderRadius: "10px",
+              textAlign: "center",
+              border: "1px solid var(--border)",
+              boxShadow: "var(--shadow-sm)",
+            }}
+          >
+            <div style={{ fontSize: "12px", color: "var(--text-muted)", marginBottom: "6px" }}>
               {s.label}
             </div>
-            <div
-              style={{
-                fontSize: "17px",
-                fontWeight: 800,
-                color: "var(--text-primary)",
-                overflow: "hidden",
-                textOverflow: "ellipsis",
-                whiteSpace: "nowrap",
-              }}
-            >
+            <div style={{ fontWeight: 700, fontSize: "16px", color: "var(--text-primary)" }}>
               {s.value}
             </div>
           </div>
         ))}
       </div>
 
-      <div style={{ marginBottom: "20px" }}>
+      <div style={{ marginBottom: "18px" }}>
         <ConfidenceMeter confidence={confidence} threshold={threshold} />
       </div>
 
-      {/* Split View: Annotated Image <-> Text Workspace */}
+      {/* Side-by-Side Image Overlay + Text Workspace */}
       <div
         style={{
           display: "grid",
           gridTemplateColumns: "repeat(auto-fit, minmax(340px, 1fr))",
           gap: "18px",
-          marginBottom: "22px",
+          marginBottom: "20px",
           alignItems: "start",
         }}
       >
@@ -297,12 +273,7 @@ export default function Results() {
           }}
         />
 
-        {/* Workspace Card */}
-        <div
-          className="glass-card"
-          style={{ overflow: "hidden", display: "flex", flexDirection: "column" }}
-        >
-          {/* Tabs + Actions */}
+        <div className="classic-card" style={{ overflow: "hidden" }}>
           <div
             style={{
               display: "flex",
@@ -310,77 +281,65 @@ export default function Results() {
               justifyContent: "space-between",
               padding: "10px 14px",
               borderBottom: "1px solid var(--border)",
+              background: "var(--bg-elevated)",
               flexWrap: "wrap",
               gap: "8px",
             }}
           >
             <div style={{ display: "flex", gap: "6px" }}>
               {[
-                { id: "edit", label: "Edit Text", Icon: Edit3 },
-                { id: "compare", label: "Raw vs Cleaned", Icon: GitCompare },
-                { id: "lines", label: `Lines (${lines.length})`, Icon: Layers },
-              ].map(({ id, label, Icon }) => (
+                { id: "edit", label: "Edit Text" },
+                { id: "compare", label: "Raw vs Cleaned" },
+                { id: "lines", label: `Lines (${lines.length})` },
+              ].map((tab) => (
                 <button
-                  key={id}
-                  onClick={() => setActiveTab(id)}
+                  key={tab.id}
+                  onClick={() => setActiveTab(tab.id)}
                   style={{
-                    display: "inline-flex",
-                    alignItems: "center",
-                    gap: "5px",
-                    padding: "6px 11px",
-                    borderRadius: "8px",
-                    fontSize: "12px",
+                    padding: "6px 12px",
+                    borderRadius: "6px",
+                    fontSize: "13px",
                     fontWeight: 600,
-                    background: activeTab === id ? "rgba(99,102,241,0.18)" : "transparent",
-                    color: activeTab === id ? "var(--accent-light)" : "var(--text-secondary)",
-                    border:
-                      activeTab === id
-                        ? "1px solid rgba(99,102,241,0.3)"
-                        : "1px solid transparent",
+                    border: "1px solid var(--border)",
+                    background: activeTab === tab.id ? "var(--accent)" : "var(--bg-surface)",
+                    color: activeTab === tab.id ? "#fff" : "var(--text-primary)",
                   }}
                 >
-                  <Icon size={13} /> {label}
+                  {tab.label}
                 </button>
               ))}
             </div>
 
-            <div style={{ display: "flex", gap: "6px" }}>
+            <div style={{ display: "flex", gap: "8px" }}>
               <button
                 onClick={handleSaveEdit}
                 disabled={saving}
                 style={{
-                  display: "inline-flex",
-                  alignItems: "center",
-                  gap: "5px",
                   padding: "6px 12px",
-                  borderRadius: "8px",
-                  fontSize: "12px",
+                  borderRadius: "6px",
+                  border: "none",
+                  background: "var(--success)",
+                  color: "#fff",
+                  fontSize: "13px",
                   fontWeight: 600,
-                  background: "rgba(20,184,166,0.14)",
-                  border: "1px solid rgba(20,184,166,0.3)",
-                  color: "var(--teal-light)",
                 }}
               >
-                <Save size={13} /> {saving ? "Saving..." : "Save"}
+                {saving ? "Saving..." : "Save"}
               </button>
 
               <button
                 onClick={copyText}
                 style={{
-                  display: "inline-flex",
-                  alignItems: "center",
-                  gap: "5px",
                   padding: "6px 12px",
-                  borderRadius: "8px",
-                  fontSize: "12px",
+                  borderRadius: "6px",
+                  border: "none",
+                  background: "var(--accent)",
+                  color: "#fff",
+                  fontSize: "13px",
                   fontWeight: 600,
-                  background: copied ? "rgba(34,197,94,0.16)" : "var(--bg-elevated)",
-                  border: "1px solid var(--border)",
-                  color: copied ? "#22c55e" : "var(--text-secondary)",
                 }}
               >
-                {copied ? <Check size={13} /> : <Copy size={13} />}
-                {copied ? "Copied!" : "Copy"}
+                {copied ? "Copied!" : "Copy Text"}
               </button>
             </div>
           </div>
@@ -388,10 +347,10 @@ export default function Results() {
           {saveMessage && (
             <div
               style={{
-                padding: "6px 14px",
+                padding: "7px 14px",
                 fontSize: "12px",
-                color: "#22c55e",
-                background: "rgba(34,197,94,0.08)",
+                color: "#065f46",
+                background: "#ecfdf5",
                 borderBottom: "1px solid var(--border)",
               }}
             >
@@ -406,15 +365,15 @@ export default function Results() {
               style={{
                 width: "100%",
                 minHeight: "340px",
-                padding: "18px 20px",
-                background: "transparent",
+                padding: "16px",
+                background: "var(--bg-surface)",
+                color: "var(--text-primary)",
                 border: "none",
                 outline: "none",
                 resize: "vertical",
-                fontFamily: "'JetBrains Mono', monospace",
-                fontSize: "13.5px",
-                lineHeight: 1.75,
-                color: "var(--text-primary)",
+                fontSize: "14px",
+                lineHeight: 1.65,
+                fontFamily: "'Courier New', Courier, monospace",
               }}
             />
           )}
@@ -422,18 +381,17 @@ export default function Results() {
           {activeTab === "compare" && (
             <div style={{ padding: "16px", display: "grid", gap: "14px", maxHeight: "380px", overflowY: "auto" }}>
               <div>
-                <div style={{ fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", marginBottom: "6px" }}>
-                  RAW MODEL OUTPUT
+                <div style={{ fontSize: "12px", fontWeight: 700, color: "var(--text-muted)", marginBottom: "6px" }}>
+                  Raw Model Output
                 </div>
                 <pre
                   style={{
                     padding: "12px",
-                    borderRadius: "10px",
+                    borderRadius: "8px",
                     background: "var(--bg-elevated)",
-                    fontFamily: "'JetBrains Mono', monospace",
-                    fontSize: "12.5px",
-                    lineHeight: 1.65,
-                    color: "var(--text-secondary)",
+                    border: "1px solid var(--border)",
+                    fontSize: "13px",
+                    lineHeight: 1.6,
                     whiteSpace: "pre-wrap",
                   }}
                 >
@@ -441,18 +399,17 @@ export default function Results() {
                 </pre>
               </div>
               <div>
-                <div style={{ fontSize: "11px", fontWeight: 700, color: "var(--teal)", marginBottom: "6px" }}>
-                  ENHANCED / EDITED OUTPUT
+                <div style={{ fontSize: "12px", fontWeight: 700, color: "var(--accent)", marginBottom: "6px" }}>
+                  Enhanced / Edited Output
                 </div>
                 <pre
                   style={{
                     padding: "12px",
-                    borderRadius: "10px",
+                    borderRadius: "8px",
                     background: "var(--bg-elevated)",
-                    fontFamily: "'JetBrains Mono', monospace",
-                    fontSize: "12.5px",
-                    lineHeight: 1.65,
-                    color: "var(--text-primary)",
+                    border: "1px solid var(--border)",
+                    fontSize: "13px",
+                    lineHeight: 1.6,
                     whiteSpace: "pre-wrap",
                   }}
                 >
@@ -466,7 +423,7 @@ export default function Results() {
             <div style={{ padding: "12px", display: "grid", gap: "8px", maxHeight: "380px", overflowY: "auto" }}>
               {lines.length === 0 ? (
                 <div style={{ padding: "24px", textAlign: "center", color: "var(--text-muted)", fontSize: "13px" }}>
-                  Line-level bounding metadata was not returned by this engine.
+                  Line-level bounding boxes were not returned by this engine.
                 </div>
               ) : (
                 lines.map((ln, i) => {
@@ -482,38 +439,22 @@ export default function Results() {
                         alignItems: "center",
                         gap: "10px",
                         padding: "9px 12px",
-                        borderRadius: "10px",
+                        borderRadius: "8px",
                         cursor: "pointer",
-                        background: isSel ? "rgba(20,184,166,0.12)" : "var(--bg-elevated)",
-                        border: `1px solid ${isSel ? "rgba(20,184,166,0.4)" : "var(--border)"}`,
+                        background: isSel ? "var(--accent-soft)" : "var(--bg-elevated)",
+                        border: `1px solid ${isSel ? "var(--accent)" : "var(--border)"}`,
                       }}
                     >
-                      <span
-                        style={{
-                          fontSize: "11px",
-                          fontWeight: 700,
-                          color: "var(--accent-light)",
-                          minWidth: "26px",
-                        }}
-                      >
+                      <span style={{ fontSize: "12px", fontWeight: 700, color: "var(--accent)", minWidth: "28px" }}>
                         #{num}
                       </span>
-                      <span
-                        style={{
-                          flex: 1,
-                          fontFamily: "'JetBrains Mono', monospace",
-                          fontSize: "12.5px",
-                          color: "var(--text-primary)",
-                        }}
-                      >
-                        {ln.text}
-                      </span>
+                      <span style={{ flex: 1, fontSize: "13px", fontFamily: "monospace" }}>{ln.text}</span>
                       {ln.confidence !== undefined && (
                         <span
                           style={{
-                            fontSize: "11px",
+                            fontSize: "12px",
                             fontWeight: 700,
-                            color: ln.confidence >= threshold ? "#22c55e" : "#f59e0b",
+                            color: ln.confidence >= threshold ? "#16a34a" : "#d97706",
                           }}
                         >
                           {Number(ln.confidence).toFixed(0)}%
@@ -528,7 +469,10 @@ export default function Results() {
         </div>
       </div>
 
-      <ExportButton exportData={exportData} backendOnline={backendOnline} />
+      <div className="classic-card" style={{ padding: "18px 20px" }}>
+        <div style={{ fontWeight: 700, fontSize: "14px", marginBottom: "12px" }}>Export Result</div>
+        <ExportButton exportData={exportData} backendOnline={backendOnline} />
+      </div>
     </div>
   );
 }

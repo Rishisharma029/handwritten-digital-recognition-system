@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { ChevronRight, ExternalLink, History as HistoryIcon, Search, Trash2 } from "lucide-react";
 import { clearHistory, deleteHistory, getHistory } from "../services/api";
 import {
   clearLocalHistory,
@@ -8,38 +7,6 @@ import {
   loadLocalHistory,
   saveActiveResult,
 } from "../utils/settings";
-
-const ENGINE_COLORS = {
-  TrOCR: "#818cf8",
-  "TrOCR Large": "#a78bfa",
-  EasyOCR: "#34d399",
-  Tesseract: "#fbbf24",
-  PaddleOCR: "#f472b6",
-  "Browser OCR (WASM)": "#22c55e",
-};
-
-function ConfBadge({ conf }) {
-  const v = Math.max(0, Math.min(100, Number(conf) || 0));
-  const color = v >= 90 ? "#22c55e" : v >= 75 ? "#f59e0b" : "#f43f5e";
-  return (
-    <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
-      <div
-        style={{
-          height: "5px",
-          background: "var(--bg-elevated)",
-          borderRadius: "99px",
-          overflow: "hidden",
-          width: "70px",
-        }}
-      >
-        <div style={{ height: "100%", width: `${v}%`, background: color, borderRadius: "99px" }} />
-      </div>
-      <span style={{ fontSize: "12px", fontWeight: 700, color, minWidth: "36px", textAlign: "right" }}>
-        {v.toFixed(0)}%
-      </span>
-    </div>
-  );
-}
 
 export default function History() {
   const navigate = useNavigate();
@@ -80,14 +47,14 @@ export default function History() {
       }
       await loadAll();
     } catch {
-      alert("Failed to delete history entry.");
+      alert("Unable to delete history item.");
     } finally {
       setDeleting(null);
     }
   };
 
   const handleClear = async () => {
-    if (!confirm("Clear all saved OCR history?")) return;
+    if (!confirm("Clear all OCR history?")) return;
     clearLocalHistory();
     try {
       await clearHistory();
@@ -113,23 +80,21 @@ export default function History() {
   });
 
   return (
-    <div style={{ maxWidth: "1000px", margin: "0 auto", padding: "24px", animation: "fadeIn 0.4s ease both" }}>
+    <div style={{ maxWidth: "1100px", margin: "12px auto", padding: "8px" }}>
       <div
         style={{
           display: "flex",
-          alignItems: "center",
           justifyContent: "space-between",
-          marginBottom: "24px",
+          alignItems: "center",
+          marginBottom: "20px",
           flexWrap: "wrap",
           gap: "12px",
         }}
       >
         <div>
-          <h1 style={{ fontSize: "28px", fontWeight: 800, color: "var(--text-primary)", marginBottom: "4px" }}>
-            OCR History
-          </h1>
+          <h1 style={{ fontSize: "28px", fontWeight: 700, marginBottom: "4px" }}>OCR History</h1>
           <p style={{ color: "var(--text-muted)", fontSize: "14px" }}>
-            {items.length} recognition{items.length !== 1 ? "s" : ""} saved
+            {items.length} saved recognition{items.length !== 1 ? "s" : ""}
           </p>
         </div>
 
@@ -137,170 +102,99 @@ export default function History() {
           <button
             onClick={handleClear}
             style={{
-              display: "inline-flex",
-              alignItems: "center",
-              gap: "6px",
-              padding: "9px 16px",
-              borderRadius: "9px",
-              background: "rgba(244,63,94,0.12)",
-              border: "1px solid rgba(244,63,94,0.28)",
-              color: "#f87171",
+              padding: "10px 16px",
+              border: "none",
+              borderRadius: "8px",
+              background: "var(--danger)",
+              color: "#fff",
               fontWeight: 600,
-              fontSize: "13px",
+              fontSize: "14px",
             }}
           >
-            <Trash2 size={14} /> Clear All
+            Clear All
           </button>
         )}
       </div>
 
       {items.length > 0 && (
-        <div style={{ position: "relative", marginBottom: "18px" }}>
-          <Search
-            size={16}
-            style={{
-              position: "absolute",
-              left: "14px",
-              top: "50%",
-              transform: "translateY(-50%)",
-              color: "var(--text-muted)",
-            }}
-          />
+        <div style={{ marginBottom: "18px" }}>
           <input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search by filename, engine, or recognized text..."
+            placeholder="Search by filename, engine, or text..."
             style={{
               width: "100%",
-              padding: "11px 14px 11px 40px",
-              background: "var(--bg-input)",
-              border: "1px solid var(--border)",
-              borderRadius: "12px",
+              padding: "10px 14px",
+              borderRadius: "8px",
+              border: "1px solid var(--border-strong)",
+              background: "var(--bg-surface)",
               color: "var(--text-primary)",
               fontSize: "14px",
-              outline: "none",
             }}
           />
         </div>
       )}
 
       {loading ? (
-        <div style={{ display: "grid", gap: "10px" }}>
-          {[1, 2, 3].map((i) => (
-            <div key={i} className="skeleton" style={{ height: "84px", borderRadius: "14px" }} />
-          ))}
-        </div>
+        <p style={{ color: "var(--text-muted)" }}>Loading history...</p>
       ) : filtered.length === 0 ? (
-        <div className="glass-card" style={{ textAlign: "center", padding: "56px 32px" }}>
-          <HistoryIcon size={40} color="var(--text-muted)" style={{ marginBottom: "12px" }} />
-          <h3 style={{ color: "var(--text-primary)", marginBottom: "6px" }}>
-            {search ? "No matching records" : "No OCR history yet"}
-          </h3>
-          <p style={{ color: "var(--text-muted)", fontSize: "14px" }}>
-            {search ? "Try a different keyword" : "Run OCR on a document to see it saved here."}
+        <div className="classic-card" style={{ padding: "28px", textAlign: "center" }}>
+          <p style={{ color: "var(--text-muted)" }}>
+            {search ? "No matching records found." : "No OCR history yet."}
           </p>
         </div>
       ) : (
-        <div style={{ display: "grid", gap: "10px" }}>
+        <div style={{ display: "grid", gap: "14px" }}>
           {filtered.map((item) => {
             const isOpen = expanded === item.id;
-            const engColor = ENGINE_COLORS[item.engine] || "#818cf8";
             return (
-              <div key={item.id} className="glass-card" style={{ overflow: "hidden" }}>
+              <div key={item.id} className="classic-card" style={{ padding: "20px" }}>
                 <div
                   onClick={() => setExpanded(isOpen ? null : item.id)}
                   style={{
                     display: "flex",
-                    alignItems: "center",
+                    justifyContent: "space-between",
                     gap: "12px",
-                    padding: "14px 18px",
+                    marginBottom: isOpen ? "12px" : "0",
                     cursor: "pointer",
                     flexWrap: "wrap",
                   }}
                 >
-                  <div
-                    style={{
-                      width: "36px",
-                      height: "36px",
-                      borderRadius: "10px",
-                      flexShrink: 0,
-                      background: `${engColor}20`,
-                      border: `1px solid ${engColor}40`,
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      fontSize: "11px",
-                      fontWeight: 800,
-                      color: engColor,
-                    }}
-                  >
-                    {(item.engine || "?").slice(0, 2).toUpperCase()}
-                  </div>
-
-                  <div style={{ flex: "1 1 200px", minWidth: 0 }}>
-                    <div
-                      style={{
-                        fontWeight: 600,
-                        fontSize: "14px",
-                        color: "var(--text-primary)",
-                        overflow: "hidden",
-                        textOverflow: "ellipsis",
-                        whiteSpace: "nowrap",
-                      }}
-                    >
+                  <div>
+                    <h3 style={{ marginBottom: "4px", fontSize: "16px", fontWeight: 700 }}>
                       {item.filename || "Untitled"}
-                    </div>
-                    <div style={{ fontSize: "12px", color: "var(--text-muted)" }}>
+                    </h3>
+                    <p style={{ color: "var(--text-muted)", fontSize: "13px" }}>
                       {item.created_at ? new Date(item.created_at).toLocaleString() : "—"} ·{" "}
                       {item.isLocal ? "Browser Storage" : "Server DB"}
-                    </div>
+                    </p>
                   </div>
 
-                  <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
-                    <ConfBadge conf={item.confidence || 0} />
-                    <span
-                      style={{
-                        padding: "3px 10px",
-                        borderRadius: "99px",
-                        fontSize: "11px",
-                        fontWeight: 600,
-                        background: `${engColor}1a`,
-                        color: engColor,
-                        border: `1px solid ${engColor}38`,
-                      }}
-                    >
-                      {item.engine}
-                    </span>
-                    <ChevronRight
-                      size={16}
-                      color="var(--text-muted)"
-                      style={{
-                        transform: isOpen ? "rotate(90deg)" : "none",
-                        transition: "transform 0.2s",
-                      }}
-                    />
+                  <div style={{ textAlign: "right", fontSize: "14px" }}>
+                    <p>
+                      <strong>Confidence:</strong> {Number(item.confidence || 0).toFixed(1)}%
+                    </p>
+                    <p>
+                      <strong>Engine:</strong> {item.engine}
+                    </p>
                   </div>
                 </div>
 
                 {isOpen && (
-                  <div
-                    style={{
-                      borderTop: "1px solid var(--border)",
-                      padding: "16px 18px",
-                      animation: "slideDown 0.2s ease both",
-                    }}
-                  >
+                  <div style={{ borderTop: "1px solid var(--border)", paddingTop: "12px" }}>
                     <pre
                       style={{
-                        fontFamily: "'JetBrains Mono', monospace",
-                        fontSize: "13px",
-                        lineHeight: 1.7,
-                        color: "var(--text-secondary)",
-                        maxHeight: "170px",
-                        overflow: "auto",
                         marginBottom: "14px",
                         whiteSpace: "pre-wrap",
                         wordBreak: "break-word",
+                        fontSize: "13px",
+                        lineHeight: 1.6,
+                        background: "var(--bg-elevated)",
+                        padding: "12px",
+                        borderRadius: "8px",
+                        border: "1px solid var(--border)",
+                        maxHeight: "200px",
+                        overflowY: "auto",
                       }}
                     >
                       {item.extracted_text || item.text || "(no text)"}
@@ -310,38 +204,31 @@ export default function History() {
                       <button
                         onClick={() => openInspector(item)}
                         style={{
-                          display: "inline-flex",
-                          alignItems: "center",
-                          gap: "6px",
-                          padding: "7px 14px",
+                          padding: "8px 14px",
+                          border: "none",
                           borderRadius: "8px",
-                          fontSize: "13px",
+                          background: "var(--accent)",
+                          color: "#fff",
                           fontWeight: 600,
-                          background: "rgba(99,102,241,0.16)",
-                          border: "1px solid rgba(99,102,241,0.3)",
-                          color: "var(--accent-light)",
+                          fontSize: "13px",
                         }}
                       >
-                        <ExternalLink size={14} /> Open & Export
+                        Open & Export
                       </button>
 
                       <button
                         onClick={() => handleDelete(item)}
                         disabled={deleting === item.id}
                         style={{
-                          display: "inline-flex",
-                          alignItems: "center",
-                          gap: "6px",
-                          padding: "7px 14px",
+                          padding: "8px 14px",
+                          border: "none",
                           borderRadius: "8px",
-                          fontSize: "13px",
+                          background: "var(--danger)",
+                          color: "#fff",
                           fontWeight: 600,
-                          background: "rgba(244,63,94,0.12)",
-                          border: "1px solid rgba(244,63,94,0.28)",
-                          color: "#f87171",
+                          fontSize: "13px",
                         }}
                       >
-                        <Trash2 size={14} />
                         {deleting === item.id ? "Deleting..." : "Delete"}
                       </button>
                     </div>

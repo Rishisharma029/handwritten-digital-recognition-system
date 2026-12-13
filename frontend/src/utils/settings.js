@@ -16,12 +16,12 @@ export const defaultSettings = {
   preprocessMode: "handwriting",
   visionProvider: "gemini",
   confidenceThreshold: 75,
-  theme: "dark",
+  theme: "light",
   autoSave: true,
 };
 
 export const applyTheme = (theme) => {
-  const resolved = theme === "light" ? "light" : "dark";
+  const resolved = theme === "dark" ? "dark" : "light";
   document.documentElement.dataset.theme = resolved;
   return resolved;
 };

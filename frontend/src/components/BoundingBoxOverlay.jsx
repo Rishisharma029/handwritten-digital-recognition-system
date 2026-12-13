@@ -2,7 +2,7 @@ import React, { useState } from "react";
 
 /**
  * Interactive image viewer that overlays OCR bounding boxes and lets users
- * hover/select segmented lines directly on top of the source scan.
+ * hover/select segmented lines directly on top of the source image.
  */
 export default function BoundingBoxOverlay({
   imageUrl,
@@ -16,17 +16,15 @@ export default function BoundingBoxOverlay({
   if (!imageUrl) {
     return (
       <div
+        className="classic-card"
         style={{
           padding: "40px 24px",
           textAlign: "center",
-          background: "var(--bg-glass)",
-          border: "1px solid var(--border)",
-          borderRadius: "16px",
           color: "var(--text-muted)",
-          fontSize: "13px",
+          fontSize: "14px",
         }}
       >
-        Source preview unavailable (e.g. loaded from saved history or multi-page PDF).
+        Source preview unavailable (loaded from saved history or multi-page PDF).
       </div>
     );
   }
@@ -34,14 +32,7 @@ export default function BoundingBoxOverlay({
   const pageOneBoxes = (boxes || []).filter((b) => !b.page || b.page === 1);
 
   return (
-    <div
-      style={{
-        background: "var(--bg-glass)",
-        border: "1px solid var(--border)",
-        borderRadius: "16px",
-        overflow: "hidden",
-      }}
-    >
+    <div className="classic-card" style={{ overflow: "hidden" }}>
       <div
         style={{
           display: "flex",
@@ -49,23 +40,24 @@ export default function BoundingBoxOverlay({
           justifyContent: "space-between",
           padding: "12px 16px",
           borderBottom: "1px solid var(--border)",
-          fontSize: "13px",
+          background: "var(--bg-elevated)",
+          fontSize: "14px",
         }}
       >
-        <span style={{ fontWeight: 600, color: "var(--text-secondary)" }}>
-          Source Image {pageOneBoxes.length > 0 ? `· ${pageOneBoxes.length} Regions` : ""}
+        <span style={{ fontWeight: 600, color: "var(--text-primary)" }}>
+          Source Image {pageOneBoxes.length > 0 ? `(${pageOneBoxes.length} Regions)` : ""}
         </span>
         {pageOneBoxes.length > 0 && (
           <button
             onClick={() => setShowBoxes(!showBoxes)}
             style={{
-              padding: "4px 10px",
-              borderRadius: "7px",
+              padding: "5px 11px",
+              borderRadius: "6px",
               fontSize: "12px",
               fontWeight: 600,
-              background: showBoxes ? "rgba(99,102,241,0.18)" : "var(--bg-elevated)",
-              color: showBoxes ? "var(--accent-light)" : "var(--text-secondary)",
-              border: "1px solid var(--border)",
+              background: showBoxes ? "var(--accent)" : "var(--bg-surface)",
+              color: showBoxes ? "#fff" : "var(--text-primary)",
+              border: "1px solid var(--border-strong)",
             }}
           >
             {showBoxes ? "Hide Boxes" : "Show Boxes"}
@@ -73,7 +65,7 @@ export default function BoundingBoxOverlay({
         )}
       </div>
 
-      <div style={{ position: "relative", background: "rgba(0,0,0,0.2)" }}>
+      <div style={{ position: "relative", background: "var(--bg-elevated)" }}>
         <img
           src={imageUrl}
           alt="Uploaded document"
@@ -109,10 +101,10 @@ export default function BoundingBoxOverlay({
                   width={b.width}
                   height={b.height}
                   rx="4"
-                  fill={isSelected ? "rgba(20, 184, 166, 0.24)" : "rgba(99, 102, 241, 0.08)"}
-                  stroke={isSelected ? "#14b8a6" : "#818cf8"}
+                  fill={isSelected ? "rgba(16, 185, 129, 0.22)" : "rgba(37, 99, 235, 0.08)"}
+                  stroke={isSelected ? "#059669" : "#2563eb"}
                   strokeWidth={isSelected ? Math.max(3, dims.width * 0.004) : Math.max(2, dims.width * 0.0025)}
-                  style={{ pointerEvents: "all", cursor: "pointer", transition: "all 0.15s" }}
+                  style={{ pointerEvents: "all", cursor: "pointer" }}
                   onMouseEnter={() => onSelectLine?.(lineNum)}
                   onClick={() => onSelectLine?.(lineNum)}
                 >

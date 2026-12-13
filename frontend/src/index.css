@@ -1,205 +1,115 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600&display=swap');
-
-/* ===== DESIGN TOKENS (DARK DEFAULT) ===== */
+/* ===== CLASSIC DESIGN TOKENS (DEFAULT LIGHT — ORIGINAL #1f2937 / #f3f4f6 / #2563eb) ===== */
 :root,
-:root[data-theme="dark"] {
-  --bg-base:        #0a0d14;
-  --bg-surface:     #111827;
-  --bg-elevated:    #1a2235;
-  --bg-glass:       rgba(255, 255, 255, 0.03);
-  --bg-glass-hover: rgba(255, 255, 255, 0.07);
-  --bg-header:      rgba(10, 13, 20, 0.78);
-  --bg-sidebar:     linear-gradient(180deg, #111827 0%, #0d1320 100%);
-  --bg-input:       rgba(255, 255, 255, 0.04);
-  --code-bg:        rgba(0, 0, 0, 0.35);
-
-  --accent:         #6366f1;
-  --accent-light:   #818cf8;
-  --accent-glow:    rgba(99, 102, 241, 0.35);
-  --teal:           #14b8a6;
-  --teal-light:     #34d399;
-  --teal-glow:      rgba(20, 184, 166, 0.3);
-  --rose:           #f43f5e;
-  --amber:          #f59e0b;
-  --green:          #22c55e;
-
-  --text-primary:   #f1f5f9;
-  --text-secondary: #94a3b8;
-  --text-muted:     #64748b;
-
-  --border:         rgba(255, 255, 255, 0.08);
-  --border-hover:   rgba(255, 255, 255, 0.16);
-
-  --radius-sm:  8px;
-  --radius-md:  12px;
-  --radius-lg:  18px;
-  --radius-xl:  24px;
-
-  --shadow-sm:  0 1px 3px rgba(0, 0, 0, 0.4);
-  --shadow-md:  0 4px 16px rgba(0, 0, 0, 0.5);
-  --shadow-lg:  0 12px 40px rgba(0, 0, 0, 0.6);
-  --shadow-glow: 0 0 30px var(--accent-glow);
-
-  --trans-fast:   0.15s ease;
-  --trans-normal: 0.25s ease;
-  --trans-slow:   0.4s cubic-bezier(0.4, 0, 0.2, 1);
-}
-
-/* ===== LIGHT THEME ===== */
 :root[data-theme="light"] {
-  --bg-base:        #f8fafc;
+  --bg-base:        #f3f4f6;
   --bg-surface:     #ffffff;
-  --bg-elevated:    #f1f5f9;
-  --bg-glass:       rgba(255, 255, 255, 0.85);
-  --bg-glass-hover: rgba(241, 245, 249, 0.95);
-  --bg-header:      rgba(248, 250, 252, 0.85);
-  --bg-sidebar:     linear-gradient(180deg, #ffffff 0%, #f1f5f9 100%);
+  --bg-elevated:    #f8fafc;
+  --bg-chrome:      #1f2937;
+  --bg-chrome-alt:  #374151;
   --bg-input:       #ffffff;
-  --code-bg:        #e2e8f0;
+  --code-bg:        #e5e7eb;
 
-  --accent:         #4f46e5;
-  --accent-light:   #4338ca;
-  --accent-glow:    rgba(79, 70, 229, 0.22);
-  --teal:           #0d9488;
-  --teal-light:     #0f766e;
+  --accent:         #2563eb;
+  --accent-hover:   #1d4ed8;
+  --accent-soft:    #eff6ff;
+  --accent-border:  #bfdbfe;
+  --chrome-active:  #60a5fa;
+  --success:        #10b981;
+  --danger:         #ef4444;
+  --warning:        #d97706;
 
-  --text-primary:   #0f172a;
-  --text-secondary: #475569;
-  --text-muted:     #64748b;
+  --text-primary:   #111827;
+  --text-secondary: #4b5563;
+  --text-muted:     #6b7280;
+  --text-on-chrome: #ffffff;
 
-  --border:         rgba(15, 23, 42, 0.1);
-  --border-hover:   rgba(15, 23, 42, 0.22);
+  --border:         #e5e7eb;
+  --border-strong:  #cbd5e1;
 
-  --shadow-sm:  0 1px 3px rgba(15, 23, 42, 0.06);
-  --shadow-md:  0 4px 16px rgba(15, 23, 42, 0.08);
-  --shadow-lg:  0 12px 32px rgba(15, 23, 42, 0.12);
+  --shadow-sm:  0 2px 6px rgba(0, 0, 0, 0.06);
+  --shadow-md:  0 4px 12px rgba(0, 0, 0, 0.08);
+  --shadow-lg:  0 10px 25px rgba(0, 0, 0, 0.12);
 }
 
-/* ===== RESET ===== */
-*, *::before, *::after {
+/* ===== CLASSIC SLATE DARK THEME ===== */
+:root[data-theme="dark"] {
+  --bg-base:        #0f172a;
+  --bg-surface:     #1e293b;
+  --bg-elevated:    #273549;
+  --bg-chrome:      #111827;
+  --bg-chrome-alt:  #1f2937;
+  --bg-input:       #0f172a;
+  --code-bg:        #334155;
+
+  --accent:         #3b82f6;
+  --accent-hover:   #2563eb;
+  --accent-soft:    rgba(59, 130, 246, 0.14);
+  --accent-border:  rgba(59, 130, 246, 0.35);
+  --chrome-active:  #60a5fa;
+  --success:        #10b981;
+  --danger:         #ef4444;
+  --warning:        #f59e0b;
+
+  --text-primary:   #f8fafc;
+  --text-secondary: #cbd5e1;
+  --text-muted:     #94a3b8;
+  --text-on-chrome: #ffffff;
+
+  --border:         #334155;
+  --border-strong:  #475569;
+
+  --shadow-sm:  0 2px 6px rgba(0, 0, 0, 0.25);
+  --shadow-md:  0 4px 12px rgba(0, 0, 0, 0.35);
+  --shadow-lg:  0 10px 25px rgba(0, 0, 0, 0.45);
+}
+
+* {
   margin: 0;
   padding: 0;
   box-sizing: border-box;
 }
 
-html { scroll-behavior: smooth; }
-
-body {
-  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+html,
+body,
+#root {
+  width: 100%;
+  min-height: 100vh;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
   background: var(--bg-base);
   color: var(--text-primary);
-  min-height: 100vh;
-  line-height: 1.6;
-  -webkit-font-smoothing: antialiased;
-  transition: background var(--trans-normal), color var(--trans-normal);
+  line-height: 1.55;
 }
 
-a { text-decoration: none; color: inherit; }
-button { font-family: inherit; cursor: pointer; border: none; outline: none; }
-input, select, textarea { font-family: inherit; }
+a {
+  text-decoration: none;
+  color: inherit;
+}
 
-/* ===== SCROLLBAR ===== */
-::-webkit-scrollbar { width: 6px; height: 6px; }
-::-webkit-scrollbar-track { background: var(--bg-base); }
-::-webkit-scrollbar-thumb { background: var(--border-hover); border-radius: 99px; }
-::-webkit-scrollbar-thumb:hover { background: var(--accent); }
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
+}
 
-/* ===== KEYFRAME ANIMATIONS ===== */
-@keyframes fadeIn {
-  from { opacity: 0; transform: translateY(10px); }
-  to   { opacity: 1; transform: translateY(0); }
+button {
+  cursor: pointer;
 }
-@keyframes slideDown {
-  from { opacity: 0; transform: translateY(-8px); }
-  to   { opacity: 1; transform: translateY(0); }
-}
-@keyframes pulse-ring {
-  0%   { transform: scale(1);   opacity: 0.8; }
-  70%  { transform: scale(1.8); opacity: 0; }
-  100% { transform: scale(1.8); opacity: 0; }
-}
-@keyframes shimmer {
-  0%   { background-position: -400px 0; }
-  100% { background-position:  400px 0; }
-}
+
 @keyframes spin {
   from { transform: rotate(0deg); }
   to   { transform: rotate(360deg); }
 }
-@keyframes float {
-  0%, 100% { transform: translateY(0); }
-  50%       { transform: translateY(-5px); }
-}
-@keyframes bounce-in {
-  0%   { transform: scale(0.92); opacity: 0; }
-  60%  { transform: scale(1.02); }
-  100% { transform: scale(1);   opacity: 1; }
-}
-@keyframes bar-grow {
-  from { transform: scaleX(0); }
-  to   { transform: scaleX(1); }
-}
-@keyframes scanline {
-  0%   { transform: translateY(0%); }
-  100% { transform: translateY(100%); }
-}
 
-/* ===== UTILITY CLASSES ===== */
-.glass-card {
-  background: var(--bg-glass);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
+.classic-card {
+  background: var(--bg-surface);
   border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-sm);
-  transition: border-color var(--trans-normal), box-shadow var(--trans-normal), transform var(--trans-normal);
-}
-.glass-card:hover {
-  border-color: var(--border-hover);
+  border-radius: 12px;
+  box-shadow: var(--shadow-md);
 }
 
-.gradient-text {
-  background: linear-gradient(135deg, var(--accent-light), var(--teal));
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
-}
-
-.skeleton {
-  background: linear-gradient(90deg, var(--bg-elevated) 25%, var(--bg-glass-hover) 50%, var(--bg-elevated) 75%);
-  background-size: 400px 100%;
-  animation: shimmer 1.4s infinite linear;
-  border-radius: var(--radius-sm);
-}
-
-/* ===== TOOLTIP ===== */
-.tooltip-wrap { position: relative; }
-.tooltip-wrap .tooltip {
-  position: absolute;
-  bottom: calc(100% + 8px);
-  left: 50%;
-  transform: translateX(-50%) scale(0.9);
-  background: var(--bg-elevated);
-  border: 1px solid var(--border);
-  color: var(--text-primary);
-  padding: 5px 10px;
-  border-radius: var(--radius-sm);
-  font-size: 12px;
-  white-space: nowrap;
-  pointer-events: none;
-  opacity: 0;
-  transition: all var(--trans-fast);
-  z-index: 999;
-}
-.tooltip-wrap:hover .tooltip {
-  opacity: 1;
-  transform: translateX(-50%) scale(1);
-}
-
-/* ===== RESPONSIVE HELPERS ===== */
 @media (max-width: 768px) {
   .hide-mobile { display: none !important; }
-  .show-mobile { display: flex !important; }
 }
 @media (min-width: 769px) {
   .show-mobile-only { display: none !important; }
