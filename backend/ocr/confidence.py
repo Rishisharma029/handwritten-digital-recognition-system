@@ -1,105 +1,78 @@
-"""Confidence scoring for OCR results."""
+"""Confidence scoring and hallucination detection for OCR results."""
 import logging
+import re
 
 logger = logging.getLogger(__name__)
 
+_REPETITION_RE = re.compile(r"\b(\w+)(?:\s+\1){3,}\b", re.IGNORECASE)
+_CHAR_RUN_RE = re.compile(r"(.)\1{5,}")
+
 
 class ConfidenceScorer:
-    """Calculate confidence scores for OCR results."""
-    
+    """Combine model sequence probability with lexical quality heuristics."""
+
     def __init__(self, threshold: float = 0.5):
-        """
-        Initialize confidence scorer.
-        
-        Args:
-            threshold (float): Minimum confidence threshold (0-1)
-        """
         self.threshold = threshold
-    
-    def calculate_confidence(self, text: str, model_confidence: float = 0.95) -> float:
+
+    def calculate_confidence(self, text: str, model_confidence: float = 0.85) -> float:
         """
-        Calculate overall confidence score for OCR result.
-        
+        Calculate overall confidence score in `[0.0, 1.0]`.
+
         Args:
-            text (str): Recognized text
-            model_confidence (float): Model's confidence score
-            
-        Returns:
-            float: Confidence score (0-1)
+            text: Recognized text string.
+            model_confidence: Normalized model probability score in `[0.0, 1.0]` (or `[0, 100]`).
         """
-        if not text:
+        if not text or not text.strip():
             return 0.0
-        
-        # Combine model confidence with text quality metrics
+
+        norm_model = model_confidence / 100.0 if model_confidence > 1.0 else float(model_confidence)
+        norm_model = max(0.0, min(1.0, norm_model))
+
         text_quality = self._assess_text_quality(text)
-        
-        # Weighted average
-        confidence = 0.7 * model_confidence + 0.3 * text_quality
-        
-        return min(confidence, 1.0)
-    
+        confidence = 0.72 * norm_model + 0.28 * text_quality
+        return round(max(0.0, min(confidence, 1.0)), 4)
+
     def _assess_text_quality(self, text: str) -> float:
-        """
-        Assess quality of recognized text.
-        
-        Args:
-            text (str): Text to assess
-            
-        Returns:
-            float: Quality score (0-1)
-        """
-        if not text:
+        """Score lexical plausibility and penalize repetitive TrOCR hallucination loops."""
+        stripped = text.strip()
+        if not stripped:
             return 0.0
-        
-        score = 0.5  # Base score
-        
-        # Longer text is generally better (up to a point)
-        if len(text) > 5:
+
+        score = 0.45
+        if len(stripped) >= 4:
             score += 0.15
-        if len(text) > 20:
+        if len(stripped) >= 15:
             score += 0.15
-        
-        # Check for common characters
-        alpha_ratio = sum(1 for c in text if c.isalpha()) / len(text)
-        if 0.7 < alpha_ratio < 1.0:
-            score += 0.15
-        
-        # Penalize excessive punctuation
-        punct_ratio = sum(1 for c in text if c in '.,!?;:') / len(text)
-        if punct_ratio > 0.3:
-            score -= 0.1
-        
+
+        alnum_count = sum(1 for ch in stripped if ch.isalnum())
+        alnum_ratio = alnum_count / len(stripped)
+        if 0.55 <= alnum_ratio <= 0.98:
+            score += 0.2
+
+        punct_count = sum(1 for ch in stripped if ch in ".,!?;:")
+        if punct_count / len(stripped) > 0.35:
+            score -= 0.2
+
+        # Penalize repetitive decoding loops such as "0 0 0 0 0"
+        if _REPETITION_RE.search(stripped) or _CHAR_RUN_RE.search(stripped):
+            score -= 0.4
+
         return max(0.0, min(score, 1.0))
-    
+
     def is_confident(self, confidence: float) -> bool:
-        """
-        Check if confidence score meets threshold.
-        
-        Args:
-            confidence (float): Confidence score
-            
-        Returns:
-            bool: True if confidence >= threshold
-        """
-        return confidence >= self.threshold
-    
+        """Check whether confidence score meets the threshold."""
+        val = confidence / 100.0 if confidence > 1.0 else confidence
+        return val >= self.threshold
+
     def get_confidence_label(self, confidence: float) -> str:
-        """
-        Get human-readable confidence label.
-        
-        Args:
-            confidence (float): Confidence score (0-1)
-            
-        Returns:
-            str: Confidence label
-        """
-        if confidence >= 0.9:
+        """Return human-readable tier for normalized or percentage confidence."""
+        val = confidence / 100.0 if confidence > 1.0 else confidence
+        if val >= 0.90:
             return "Very High"
-        elif confidence >= 0.75:
+        if val >= 0.75:
             return "High"
-        elif confidence >= 0.5:
+        if val >= 0.50:
             return "Medium"
-        elif confidence >= 0.25:
+        if val >= 0.25:
             return "Low"
-        else:
-            return "Very Low"
+        return "Very Low"

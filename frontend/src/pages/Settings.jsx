@@ -1,25 +1,52 @@
 import React, { useEffect, useState } from "react";
-import { defaultSettings, loadSettings, saveSettings } from "../utils/settings";
+import { CheckCircle2, Globe, KeyRound, Moon, RotateCcw, Sun, WifiOff } from "lucide-react";
+import { health } from "../services/api";
+import {
+  defaultSettings,
+  loadSettings,
+  loadVisionApiKey,
+  saveSettings,
+  saveVisionApiKey,
+} from "../utils/settings";
 
-const ENGINES   = ["TrOCR", "EasyOCR", "PaddleOCR", "Tesseract"];
+const ENGINES = [
+  "TrOCR",
+  "trocr-large",
+  "EasyOCR",
+  "PaddleOCR",
+  "Tesseract",
+  "vision_llm",
+  "BrowserOCR",
+];
 const LANGUAGES = ["English", "Hindi", "French", "Spanish", "German", "Arabic", "Chinese"];
-const THEMES    = ["dark", "light"];
+const PREPROCESS_MODES = [
+  { value: "handwriting", label: "Handwriting (Shadow Removal + CLAHE)" },
+  { value: "printed", label: "Printed Scan (Adaptive Threshold)" },
+  { value: "light", label: "Light (Deskew Only)" },
+];
 
 function SettingRow({ label, hint, children }) {
   return (
-    <div style={{
-      display: "flex", alignItems: "flex-start", justifyContent: "space-between",
-      gap: "24px", padding: "20px 0",
-      borderBottom: "1px solid rgba(255,255,255,0.06)",
-      flexWrap: "wrap",
-    }}>
-      <div style={{ flex: "1 1 200px" }}>
-        <div style={{ fontWeight: 600, fontSize: "14px", color: "#e2e8f0", marginBottom: "4px" }}>
+    <div
+      style={{
+        display: "flex",
+        alignItems: "flex-start",
+        justifyContent: "space-between",
+        gap: "24px",
+        padding: "20px 0",
+        borderBottom: "1px solid var(--border)",
+        flexWrap: "wrap",
+      }}
+    >
+      <div style={{ flex: "1 1 220px" }}>
+        <div style={{ fontWeight: 600, fontSize: "14px", color: "var(--text-primary)", marginBottom: "4px" }}>
           {label}
         </div>
-        {hint && <div style={{ fontSize: "12px", color: "#475569", lineHeight: "1.5" }}>{hint}</div>}
+        {hint && (
+          <div style={{ fontSize: "12px", color: "var(--text-muted)", lineHeight: 1.55 }}>{hint}</div>
+        )}
       </div>
-      <div style={{ flex: "1 1 220px" }}>{children}</div>
+      <div style={{ flex: "1 1 250px" }}>{children}</div>
     </div>
   );
 }
@@ -28,26 +55,28 @@ function StyledSelect({ value, onChange, options }) {
   return (
     <select
       value={value}
-      onChange={e => onChange(e.target.value)}
+      onChange={(e) => onChange(e.target.value)}
       style={{
-        width: "100%", padding: "10px 14px",
-        background: "rgba(255,255,255,0.06)",
-        border: "1px solid rgba(255,255,255,0.12)",
-        borderRadius: "10px", color: "#f1f5f9",
-        fontSize: "14px", cursor: "pointer", outline: "none",
-        transition: "border-color 0.2s",
-        appearance: "none",
-        backgroundImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E")`,
-        backgroundRepeat: "no-repeat",
-        backgroundPosition: "calc(100% - 12px) center",
-        paddingRight: "36px",
+        width: "100%",
+        padding: "10px 36px 10px 14px",
+        background: "var(--bg-input)",
+        border: "1px solid var(--border)",
+        borderRadius: "10px",
+        color: "var(--text-primary)",
+        fontSize: "14px",
+        cursor: "pointer",
+        outline: "none",
       }}
-      onFocus={e  => e.target.style.borderColor = "rgba(99,102,241,0.6)"}
-      onBlur={e   => e.target.style.borderColor = "rgba(255,255,255,0.12)"}
     >
-      {options.map(o => (
-        <option key={o} value={o} style={{ background: "#1a2235", color: "#f1f5f9" }}>{o}</option>
-      ))}
+      {options.map((o) => {
+        const val = typeof o === "string" ? o : o.value;
+        const lbl = typeof o === "string" ? o : o.label;
+        return (
+          <option key={val} value={val} style={{ background: "var(--bg-surface)", color: "var(--text-primary)" }}>
+            {lbl}
+          </option>
+        );
+      })}
     </select>
   );
 }
@@ -58,183 +87,399 @@ function Toggle({ checked, onChange, label }) {
       <div
         onClick={() => onChange(!checked)}
         style={{
-          width: "44px", height: "24px", borderRadius: "99px",
+          width: "44px",
+          height: "24px",
+          borderRadius: "99px",
           background: checked
-            ? "linear-gradient(135deg,#6366f1,#4f46e5)"
-            : "rgba(255,255,255,0.1)",
-          border: `1px solid ${checked ? "rgba(99,102,241,0.5)" : "rgba(255,255,255,0.12)"}`,
-          position: "relative", cursor: "pointer", transition: "all 0.25s",
-          boxShadow: checked ? "0 0 12px rgba(99,102,241,0.3)" : "none",
+            ? "linear-gradient(135deg, var(--accent), #4f46e5)"
+            : "var(--bg-elevated)",
+          border: `1px solid ${checked ? "rgba(99,102,241,0.5)" : "var(--border)"}`,
+          position: "relative",
+          transition: "all 0.25s",
         }}
       >
-        <div style={{
-          position: "absolute", top: "3px",
-          left: checked ? "22px" : "3px",
-          width: "16px", height: "16px",
-          background: "#fff", borderRadius: "50%",
-          transition: "left 0.25s cubic-bezier(0.4,0,0.2,1)",
-          boxShadow: "0 1px 4px rgba(0,0,0,0.4)",
-        }}/>
+        <div
+          style={{
+            position: "absolute",
+            top: "3px",
+            left: checked ? "22px" : "3px",
+            width: "16px",
+            height: "16px",
+            background: "#fff",
+            borderRadius: "50%",
+            transition: "left 0.25s cubic-bezier(0.4,0,0.2,1)",
+            boxShadow: "0 1px 4px rgba(0,0,0,0.4)",
+          }}
+        />
       </div>
-      <span style={{ fontSize: "14px", color: "#94a3b8" }}>{label}</span>
+      <span style={{ fontSize: "14px", color: "var(--text-secondary)" }}>{label}</span>
     </label>
   );
 }
 
 export default function Settings() {
   const [settings, setSettings] = useState(defaultSettings);
-  const [saved, setSaved]       = useState(false);
+  const [visionKey, setVisionKey] = useState("");
+  const [saved, setSaved] = useState(false);
+  const [connState, setConnState] = useState({ status: "idle", message: "" });
 
-  useEffect(() => { setSettings(loadSettings()); }, []);
+  useEffect(() => {
+    setSettings(loadSettings());
+    setVisionKey(loadVisionApiKey());
+  }, []);
 
   const update = (field, value) => {
-    const next = { ...settings, [field]: value };
+    const next = saveSettings({ ...settings, [field]: value });
     setSettings(next);
-    saveSettings(next);
+    if (field === "theme") {
+      window.dispatchEvent(new window.Event("hdrs-theme-change"));
+    }
     setSaved(true);
     setTimeout(() => setSaved(false), 1800);
   };
 
-  return (
-    <div style={{ maxWidth: "720px", margin: "0 auto", padding: "32px 24px", animation: "fadeIn 0.4s ease both" }}>
+  const handleTestConnection = async () => {
+    setConnState({ status: "testing", message: "Checking backend..." });
+    try {
+      const res = await health(settings.apiRootUrl);
+      setConnState({
+        status: "ok",
+        message: `Connected (${res.data?.version || "v2"} · DB: ${res.data?.database || "ok"} · GPU: ${res.data?.gpu_available ? "Yes" : "CPU"})`,
+      });
+    } catch {
+      setConnState({
+        status: "error",
+        message: "Unreachable — browser OCR fallback remains active.",
+      });
+    }
+  };
 
-      {/* Header */}
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "32px", flexWrap: "wrap", gap: "12px" }}>
+  return (
+    <div style={{ maxWidth: "780px", margin: "0 auto", padding: "24px", animation: "fadeIn 0.4s ease both" }}>
+      <div
+        style={{
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          marginBottom: "28px",
+          flexWrap: "wrap",
+          gap: "12px",
+        }}
+      >
         <div>
-          <h1 style={{ fontSize: "28px", fontWeight: 800, color: "#f1f5f9", marginBottom: "4px" }}>Settings</h1>
-          <p style={{ color: "#64748b", fontSize: "14px" }}>Configure your OCR preferences</p>
+          <h1 style={{ fontSize: "28px", fontWeight: 800, color: "var(--text-primary)", marginBottom: "4px" }}>
+            Settings
+          </h1>
+          <p style={{ color: "var(--text-muted)", fontSize: "14px" }}>
+            Configure OCR accuracy, theme, backend endpoint, and Vision LLM options
+          </p>
         </div>
-        <div style={{
-          padding: "7px 16px", borderRadius: "8px", fontSize: "13px", fontWeight: 600,
-          background: saved ? "rgba(74,222,128,0.12)" : "transparent",
-          border: saved ? "1px solid rgba(74,222,128,0.3)" : "1px solid transparent",
-          color: saved ? "#4ade80" : "transparent",
-          transition: "all 0.3s",
-        }}>
-          {saved ? "✓ Saved" : "·"}
+        <div
+          style={{
+            padding: "7px 14px",
+            borderRadius: "8px",
+            fontSize: "13px",
+            fontWeight: 600,
+            background: saved ? "rgba(34,197,94,0.12)" : "transparent",
+            border: saved ? "1px solid rgba(34,197,94,0.3)" : "1px solid transparent",
+            color: saved ? "#22c55e" : "transparent",
+            transition: "all 0.25s",
+          }}
+        >
+          ✓ Saved
         </div>
       </div>
 
-      {/* Card */}
-      <div style={{
-        background: "rgba(255,255,255,0.02)",
-        border: "1px solid rgba(255,255,255,0.08)",
-        borderRadius: "18px", padding: "0 24px",
-      }}>
-        {/* Section label */}
-        <div style={{ padding: "16px 0 0", fontSize: "11px", fontWeight: 700, color: "#334155", letterSpacing: "0.1em", textTransform: "uppercase" }}>
-          Recognition
+      <div className="glass-card" style={{ padding: "8px 24px 20px" }}>
+        {/* Backend Connection */}
+        <div style={{ padding: "14px 0 0", fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", letterSpacing: "0.1em", textTransform: "uppercase" }}>
+          Backend Connection
         </div>
 
         <SettingRow
-          label="OCR Engine"
-          hint="TrOCR gives the best results on handwritten cursive text"
+          label="Backend API URL"
+          hint="Point to your local FastAPI server (http://localhost:8000) or a hosted endpoint for GitHub Pages."
         >
-          <StyledSelect
-            value={settings.engine}
-            onChange={v => update("engine", v)}
-            options={ENGINES}
-          />
-        </SettingRow>
-
-        <SettingRow
-          label="Language"
-          hint="Primary language of the document being recognized"
-        >
-          <StyledSelect
-            value={settings.language}
-            onChange={v => update("language", v)}
-            options={LANGUAGES}
-          />
-        </SettingRow>
-
-        <SettingRow
-          label="GPU Acceleration"
-          hint="Enable if you have a CUDA-compatible GPU available on the backend server"
-        >
-          <Toggle
-            checked={settings.gpuMode}
-            onChange={v => update("gpuMode", v)}
-            label={settings.gpuMode ? "Enabled" : "Disabled"}
-          />
-        </SettingRow>
-
-        <SettingRow
-          label="Confidence Threshold"
-          hint="Minimum confidence score to display (affects result highlighting only)"
-        >
-          <div>
-            <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "8px" }}>
-              <span style={{ fontSize: "12px", color: "#475569" }}>Threshold</span>
-              <span style={{ fontSize: "14px", fontWeight: 700, color: "#818cf8" }}>
-                {settings.confidenceThreshold}%
-              </span>
+          <div style={{ display: "grid", gap: "8px" }}>
+            <div style={{ display: "flex", gap: "8px" }}>
+              <div style={{ position: "relative", flex: 1 }}>
+                <Globe
+                  size={15}
+                  style={{
+                    position: "absolute",
+                    left: "12px",
+                    top: "50%",
+                    transform: "translateY(-50%)",
+                    color: "var(--text-muted)",
+                  }}
+                />
+                <input
+                  value={settings.apiRootUrl}
+                  onChange={(e) => update("apiRootUrl", e.target.value)}
+                  placeholder="http://localhost:8000"
+                  style={{
+                    width: "100%",
+                    padding: "10px 12px 10px 36px",
+                    background: "var(--bg-input)",
+                    border: "1px solid var(--border)",
+                    borderRadius: "10px",
+                    color: "var(--text-primary)",
+                    fontSize: "13px",
+                    outline: "none",
+                  }}
+                />
+              </div>
+              <button
+                onClick={handleTestConnection}
+                style={{
+                  padding: "0 14px",
+                  borderRadius: "10px",
+                  background: "rgba(99,102,241,0.16)",
+                  border: "1px solid rgba(99,102,241,0.35)",
+                  color: "var(--accent-light)",
+                  fontWeight: 600,
+                  fontSize: "13px",
+                  whiteSpace: "nowrap",
+                }}
+              >
+                Test
+              </button>
             </div>
-            <input
-              type="range" min="0" max="100"
-              value={settings.confidenceThreshold}
-              onChange={e => update("confidenceThreshold", Number(e.target.value))}
-              style={{
-                width: "100%", height: "6px", cursor: "pointer",
-                accentColor: "#6366f1", appearance: "auto",
-              }}
-            />
-            <div style={{ display: "flex", justifyContent: "space-between", marginTop: "4px" }}>
-              <span style={{ fontSize: "10px", color: "#334155" }}>0%</span>
-              <span style={{ fontSize: "10px", color: "#334155" }}>100%</span>
-            </div>
+            {connState.status !== "idle" && (
+              <div
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: "6px",
+                  fontSize: "12px",
+                  color:
+                    connState.status === "ok"
+                      ? "#22c55e"
+                      : connState.status === "error"
+                      ? "#f59e0b"
+                      : "var(--text-muted)",
+                }}
+              >
+                {connState.status === "ok" ? <CheckCircle2 size={14} /> : <WifiOff size={14} />}
+                <span>{connState.message}</span>
+              </div>
+            )}
           </div>
         </SettingRow>
 
-        {/* Section label */}
-        <div style={{ padding: "20px 0 0", fontSize: "11px", fontWeight: 700, color: "#334155", letterSpacing: "0.1em", textTransform: "uppercase" }}>
-          Interface
+        {/* Recognition */}
+        <div style={{ padding: "18px 0 0", fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", letterSpacing: "0.1em", textTransform: "uppercase" }}>
+          OCR Engine & Accuracy
         </div>
 
-        <SettingRow
-          label="Theme"
-          hint="Note: full theme switching is coming soon — the app currently uses a premium dark mode"
-        >
+        <SettingRow label="Default OCR Engine" hint="TrOCR Large/Base excel at handwritten cursive; BrowserOCR runs offline via WASM.">
+          <StyledSelect value={settings.engine} onChange={(v) => update("engine", v)} options={ENGINES} />
+        </SettingRow>
+
+        <SettingRow label="Document Language" hint="Supported across backend and WASM OCR engines.">
+          <StyledSelect value={settings.language} onChange={(v) => update("language", v)} options={LANGUAGES} />
+        </SettingRow>
+
+        <SettingRow label="Preprocessing Mode" hint="Handwriting mode preserves thin strokes and removes shadows.">
+          <StyledSelect
+            value={settings.preprocessMode}
+            onChange={(v) => update("preprocessMode", v)}
+            options={PREPROCESS_MODES}
+          />
+        </SettingRow>
+
+        <SettingRow label="TrOCR Beam Search" hint="Beam size 4 improves accuracy over greedy decoding (1).">
           <div style={{ display: "flex", gap: "8px" }}>
-            {THEMES.map(t => (
-              <button key={t} onClick={() => update("theme", t)} style={{
-                flex: 1, padding: "10px",
-                borderRadius: "10px", textTransform: "capitalize", fontWeight: 600, fontSize: "13px",
-                border: settings.theme === t ? "1.5px solid rgba(99,102,241,0.6)" : "1px solid rgba(255,255,255,0.08)",
-                background: settings.theme === t ? "rgba(99,102,241,0.15)" : "rgba(255,255,255,0.03)",
-                color: settings.theme === t ? "#818cf8" : "#64748b",
-                cursor: "pointer", transition: "all 0.2s",
-              }}>
-                {t === "dark" ? "🌙 Dark" : "☀️ Light"}
+            {[
+              { v: 4, label: "Accurate (×4)" },
+              { v: 1, label: "Fast (×1)" },
+            ].map((opt) => (
+              <button
+                key={opt.v}
+                onClick={() => update("beamSize", opt.v)}
+                style={{
+                  flex: 1,
+                  padding: "9px",
+                  borderRadius: "10px",
+                  fontWeight: 600,
+                  fontSize: "13px",
+                  border:
+                    settings.beamSize === opt.v
+                      ? "1.5px solid rgba(99,102,241,0.6)"
+                      : "1px solid var(--border)",
+                  background:
+                    settings.beamSize === opt.v ? "rgba(99,102,241,0.16)" : "var(--bg-glass)",
+                  color: settings.beamSize === opt.v ? "var(--accent-light)" : "var(--text-secondary)",
+                }}
+              >
+                {opt.label}
               </button>
             ))}
           </div>
         </SettingRow>
 
-        <SettingRow
-          label="Auto-save Results"
-          hint="Automatically save every OCR result to history"
-        >
+        <SettingRow label="Contextual Spellcheck" hint="Preserve acronyms & punctuation while fixing misspelled OCR words.">
           <Toggle
-            checked={settings.autoSave}
-            onChange={v => update("autoSave", v)}
-            label={settings.autoSave ? "Auto-saving enabled" : "Auto-save disabled"}
+            checked={settings.spellCheck}
+            onChange={(v) => update("spellCheck", v)}
+            label={settings.spellCheck ? "Enabled" : "Disabled"}
           />
         </SettingRow>
 
-        {/* Reset */}
-        <div style={{ padding: "20px 0" }}>
+        <SettingRow label="GPU Acceleration" hint="Use CUDA/MPS on backend when hardware is available.">
+          <Toggle
+            checked={settings.gpuMode}
+            onChange={(v) => update("gpuMode", v)}
+            label={settings.gpuMode ? "Enabled" : "CPU Mode"}
+          />
+        </SettingRow>
+
+        {/* Optional Vision LLM */}
+        <div style={{ padding: "18px 0 0", fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", letterSpacing: "0.1em", textTransform: "uppercase" }}>
+          Vision LLM (Optional)
+        </div>
+
+        <SettingRow label="Vision Provider" hint="Used only when 'Vision LLM' engine is selected.">
+          <StyledSelect
+            value={settings.visionProvider}
+            onChange={(v) => update("visionProvider", v)}
+            options={[
+              { value: "gemini", label: "Google Gemini Vision" },
+              { value: "openai", label: "OpenAI Vision" },
+            ]}
+          />
+        </SettingRow>
+
+        <SettingRow
+          label="Session API Key (Optional)"
+          hint="Stored only in sessionStorage (cleared when browser tab closes). Leave blank if configured in server .env."
+        >
+          <div style={{ position: "relative" }}>
+            <KeyRound
+              size={15}
+              style={{
+                position: "absolute",
+                left: "12px",
+                top: "50%",
+                transform: "translateY(-50%)",
+                color: "var(--text-muted)",
+              }}
+            />
+            <input
+              type="password"
+              value={visionKey}
+              onChange={(e) => {
+                setVisionKey(e.target.value);
+                saveVisionApiKey(e.target.value);
+                setSaved(true);
+                setTimeout(() => setSaved(false), 1800);
+              }}
+              placeholder="Optional per-session API key"
+              style={{
+                width: "100%",
+                padding: "10px 12px 10px 36px",
+                background: "var(--bg-input)",
+                border: "1px solid var(--border)",
+                borderRadius: "10px",
+                color: "var(--text-primary)",
+                fontSize: "13px",
+                outline: "none",
+              }}
+            />
+          </div>
+        </SettingRow>
+
+        {/* Interface */}
+        <div style={{ padding: "18px 0 0", fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", letterSpacing: "0.1em", textTransform: "uppercase" }}>
+          Interface & History
+        </div>
+
+        <SettingRow label="Theme" hint="Instantly switch between Dark and Light color schemes.">
+          <div style={{ display: "flex", gap: "8px" }}>
+            {[
+              { id: "dark", label: "Dark", Icon: Moon },
+              { id: "light", label: "Light", Icon: Sun },
+            ].map(({ id, label, Icon }) => (
+              <button
+                key={id}
+                onClick={() => update("theme", id)}
+                style={{
+                  flex: 1,
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  gap: "6px",
+                  padding: "10px",
+                  borderRadius: "10px",
+                  fontWeight: 600,
+                  fontSize: "13px",
+                  border:
+                    settings.theme === id
+                      ? "1.5px solid rgba(99,102,241,0.6)"
+                      : "1px solid var(--border)",
+                  background:
+                    settings.theme === id ? "rgba(99,102,241,0.16)" : "var(--bg-glass)",
+                  color: settings.theme === id ? "var(--accent-light)" : "var(--text-secondary)",
+                }}
+              >
+                <Icon size={15} /> {label}
+              </button>
+            ))}
+          </div>
+        </SettingRow>
+
+        <SettingRow label="Confidence Threshold" hint="Threshold used for quality warnings on the Results view.">
+          <div>
+            <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "6px" }}>
+              <span style={{ fontSize: "12px", color: "var(--text-muted)" }}>Minimum target</span>
+              <span style={{ fontSize: "14px", fontWeight: 700, color: "var(--accent-light)" }}>
+                {settings.confidenceThreshold}%
+              </span>
+            </div>
+            <input
+              type="range"
+              min="0"
+              max="100"
+              value={settings.confidenceThreshold}
+              onChange={(e) => update("confidenceThreshold", Number(e.target.value))}
+              style={{ width: "100%", accentColor: "#6366f1", cursor: "pointer" }}
+            />
+          </div>
+        </SettingRow>
+
+        <SettingRow label="Auto-save Results" hint="Automatically persist recognized documents to History.">
+          <Toggle
+            checked={settings.autoSave}
+            onChange={(v) => update("autoSave", v)}
+            label={settings.autoSave ? "Enabled" : "Disabled"}
+          />
+        </SettingRow>
+
+        <div style={{ paddingTop: "20px" }}>
           <button
-            onClick={() => { setSettings(defaultSettings); saveSettings(defaultSettings); setSaved(true); setTimeout(() => setSaved(false), 1800); }}
-            style={{
-              padding: "9px 18px", borderRadius: "9px", fontSize: "13px", fontWeight: 600,
-              background: "rgba(244,63,94,0.08)", border: "1px solid rgba(244,63,94,0.2)",
-              color: "#f87171", cursor: "pointer", transition: "all 0.2s",
+            onClick={() => {
+              const reset = saveSettings(defaultSettings);
+              setSettings(reset);
+              saveVisionApiKey("");
+              setVisionKey("");
+              window.dispatchEvent(new window.Event("hdrs-theme-change"));
+              setSaved(true);
+              setTimeout(() => setSaved(false), 1800);
             }}
-            onMouseEnter={e => e.currentTarget.style.background = "rgba(244,63,94,0.18)"}
-            onMouseLeave={e => e.currentTarget.style.background = "rgba(244,63,94,0.08)"}
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              gap: "8px",
+              padding: "9px 18px",
+              borderRadius: "9px",
+              fontSize: "13px",
+              fontWeight: 600,
+              background: "rgba(244,63,94,0.1)",
+              border: "1px solid rgba(244,63,94,0.28)",
+              color: "#f87171",
+            }}
           >
-            Reset to Defaults
+            <RotateCcw size={14} /> Reset to Defaults
           </button>
         </div>
       </div>

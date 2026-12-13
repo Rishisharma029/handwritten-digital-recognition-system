@@ -1,19 +1,25 @@
-"""Export API using proper export classes."""
+"""Document export API supporting PDF, DOCX, TXT, JSON, and Markdown."""
+import os
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
-import os
 
-from backend.exports.pdf_export import PDFExporter
-from backend.exports.docx_export import DocxExporter
-from backend.exports.txt_export import TxtExporter
-from backend.exports.json_export import JSONExporter
-from backend.utils.constants import PDF_OUTPUT, DOCX_OUTPUT, TXT_OUTPUT, JSON_OUTPUT
-
-router = APIRouter(
-    prefix="/export",
-    tags=["Export"]
+from backend.exports import (
+    DocxExporter,
+    JSONExporter,
+    MarkdownExporter,
+    PDFExporter,
+    TxtExporter,
 )
+from backend.utils.constants import (
+    DOCX_OUTPUT,
+    JSON_OUTPUT,
+    MD_OUTPUT,
+    PDF_OUTPUT,
+    TXT_OUTPUT,
+)
+
+router = APIRouter(prefix="/export", tags=["Export"])
 
 
 class ExportRequest(BaseModel):
@@ -24,102 +30,64 @@ class ExportRequest(BaseModel):
     language: str = "English"
 
 
-# Create output directories
-for directory in [PDF_OUTPUT, DOCX_OUTPUT, TXT_OUTPUT, JSON_OUTPUT]:
-    os.makedirs(directory, exist_ok=True)
+_EXPORTERS = {
+    "pdf": (PDFExporter, PDF_OUTPUT, "application/pdf"),
+    "docx": (
+        DocxExporter,
+        DOCX_OUTPUT,
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    ),
+    "txt": (TxtExporter, TXT_OUTPUT, "text/plain"),
+    "json": (JSONExporter, JSON_OUTPUT, "application/json"),
+    "md": (MarkdownExporter, MD_OUTPUT, "text/markdown"),
+}
 
 
-# -------------------------
-# Export TXT
-# -------------------------
+def _run_export(fmt: str, data: ExportRequest) -> FileResponse:
+    exporter_cls, output_dir, media_type = _EXPORTERS[fmt]
+    try:
+        exporter = exporter_cls(output_dir=output_dir)
+        output_path = exporter.export(
+            filename=data.filename,
+            extracted_text=data.text,
+            confidence=data.confidence,
+            engine=data.engine,
+            language=data.language,
+        )
+        return FileResponse(
+            output_path,
+            filename=os.path.basename(output_path),
+            media_type=media_type,
+        )
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
+
+
 @router.post("/txt")
 async def export_txt(data: ExportRequest):
-    try:
-        exporter = TxtExporter(output_dir=TXT_OUTPUT)
-        output_path = exporter.export(
-            filename=data.filename,
-            extracted_text=data.text,
-            confidence=data.confidence / 100 if data.confidence > 1 else data.confidence,
-            engine=data.engine,
-            language=data.language
-        )
-        
-        return FileResponse(
-            output_path,
-            filename=os.path.basename(output_path),
-            media_type="text/plain"
-        )
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+    """Export OCR result as a plain text (.txt) document."""
+    return _run_export("txt", data)
 
 
-# -------------------------
-# Export JSON
-# -------------------------
 @router.post("/json")
 async def export_json(data: ExportRequest):
-    try:
-        exporter = JSONExporter(output_dir=JSON_OUTPUT)
-        output_path = exporter.export(
-            filename=data.filename,
-            extracted_text=data.text,
-            confidence=data.confidence / 100 if data.confidence > 1 else data.confidence,
-            engine=data.engine,
-            language=data.language
-        )
-        
-        return FileResponse(
-            output_path,
-            filename=os.path.basename(output_path),
-            media_type="application/json"
-        )
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+    """Export OCR result as structured JSON (.json)."""
+    return _run_export("json", data)
 
 
-# -------------------------
-# Export PDF
-# -------------------------
 @router.post("/pdf")
 async def export_pdf(data: ExportRequest):
-    try:
-        exporter = PDFExporter(output_dir=PDF_OUTPUT)
-        output_path = exporter.export(
-            filename=data.filename,
-            extracted_text=data.text,
-            confidence=data.confidence / 100 if data.confidence > 1 else data.confidence,
-            engine=data.engine,
-            language=data.language
-        )
-        
-        return FileResponse(
-            output_path,
-            filename=os.path.basename(output_path),
-            media_type="application/pdf"
-        )
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+    """Export OCR result as a formatted PDF (.pdf) report."""
+    return _run_export("pdf", data)
 
 
-# -------------------------
-# Export DOCX
-# -------------------------
 @router.post("/docx")
 async def export_docx(data: ExportRequest):
-    try:
-        exporter = DocxExporter(output_dir=DOCX_OUTPUT)
-        output_path = exporter.export(
-            filename=data.filename,
-            extracted_text=data.text,
-            confidence=data.confidence / 100 if data.confidence > 1 else data.confidence,
-            engine=data.engine,
-            language=data.language
-        )
-        
-        return FileResponse(
-            output_path,
-            filename=os.path.basename(output_path),
-            media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-        )
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+    """Export OCR result as a Word (.docx) document."""
+    return _run_export("docx", data)
+
+
+@router.post("/md")
+async def export_markdown(data: ExportRequest):
+    """Export OCR result as a Markdown (.md) document."""
+    return _run_export("md", data)

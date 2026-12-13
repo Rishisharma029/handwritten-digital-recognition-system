@@ -1,9 +1,11 @@
-"""Postprocessing utilities for OCR results."""
-import re
+"""Postprocessing utilities for OCR output text."""
 import logging
+import re
+from typing import Tuple
 
 try:
     from spellchecker import SpellChecker
+
     spell = SpellChecker()
     SPELL_AVAILABLE = True
 except ImportError:
@@ -12,177 +14,157 @@ except ImportError:
 
 logger = logging.getLogger(__name__)
 
+_PUNCT_EDGE_RE = re.compile(r"^([^\w]*)(.*?)([^\w]*)$")
 
-def clean_text(text: str) -> str:
-    """
-    Clean OCR output text.
-    
-    Args:
-        text (str): Raw OCR output
-        
-    Returns:
-        str: Cleaned text
-    """
+_COMMON_OCR_CORRECTIONS = (
+    (re.compile(r"(?<!\d)\b0\b(?!\d)"), "O"),
+    (re.compile(r"\bl\b(?=\s+[a-z])"), "I"),
+    (re.compile(r"\brn\b"), "m"),
+    (re.compile(r"\bvv\b"), "w"),
+)
+
+
+def clean_text(text: str, preserve_lines: bool = True) -> str:
+    """Clean OCR output text while optionally preserving line breaks."""
     if not text:
         return ""
-    
-    # Remove extra whitespace
-    text = " ".join(text.split())
-    
-    # Remove special characters except common punctuation
-    text = re.sub(r'[^\w\s.,!?;:\'-]', '', text)
-    
-    return text.strip()
+
+    if not preserve_lines:
+        collapsed = " ".join(text.split())
+        return re.sub(r"[^\w\s.,!?;:'\"()\-\/%&+@#]", "", collapsed).strip()
+
+    cleaned_lines = []
+    for line in text.splitlines():
+        line_clean = re.sub(r"[^\w\s.,!?;:'\"()\-\/%&+@#]", "", " ".join(line.split())).strip()
+        if line_clean:
+            cleaned_lines.append(line_clean)
+    return "\n".join(cleaned_lines)
 
 
 def format_paragraphs(text: str, line_threshold: int = 80) -> str:
-    """
-    Format text into paragraphs based on line length.
-    
-    Args:
-        text (str): Text to format
-        line_threshold (int): Character threshold for paragraph break
-        
-    Returns:
-        str: Formatted text with paragraphs
-    """
-    lines = text.split('\n')
+    """Format short wrapped lines into cohesive paragraphs."""
+    if not text:
+        return ""
+    lines = text.splitlines()
     paragraphs = []
     current_paragraph = []
-    
+
     for line in lines:
-        if len(line) > line_threshold:
+        stripped = line.strip()
+        if not stripped:
             if current_paragraph:
-                paragraphs.append(' '.join(current_paragraph))
+                paragraphs.append(" ".join(current_paragraph))
                 current_paragraph = []
-            paragraphs.append(line)
+            continue
+        if len(stripped) > line_threshold:
+            if current_paragraph:
+                paragraphs.append(" ".join(current_paragraph))
+                current_paragraph = []
+            paragraphs.append(stripped)
         else:
-            current_paragraph.append(line)
-    
+            current_paragraph.append(stripped)
+
     if current_paragraph:
-        paragraphs.append(' '.join(current_paragraph))
-    
-    return '\n\n'.join(paragraphs)
+        paragraphs.append(" ".join(current_paragraph))
+    return "\n\n".join(paragraphs)
 
 
 def fix_common_ocr_errors(text: str) -> str:
-    """
-    Fix common OCR errors.
-    
-    Args:
-        text (str): OCR output text
-        
-    Returns:
-        str: Text with common errors fixed
-    """
-    # Common OCR substitutions
-    corrections = {
-        r'\b0\b': 'O',  # Zero to O
-        r'\bl\b': 'I',  # lowercase L to uppercase I
-        r'\brn\b': 'm',  # rn to m
-        r'\bvv\b': 'w',  # vv to w
-        r'\bcl\b': 'd',  # cl to d
-        r'\bci\b': 'a',  # ci to a
-    }
-    
-    for pattern, replacement in corrections.items():
-        text = re.sub(pattern, replacement, text)
-    
+    """Fix common character-level OCR confusions without corrupting numbers."""
+    if not text:
+        return ""
+    for pattern, replacement in _COMMON_OCR_CORRECTIONS:
+        text = pattern.sub(replacement, text)
     return text
 
 
 def normalize_whitespace(text: str) -> str:
-    """Normalize whitespace in text."""
-    # Remove multiple spaces
-    text = re.sub(r' +', ' ', text)
-    # Remove spaces before punctuation
-    text = re.sub(r' +([.,!?;:])', r'\1', text)
-    # Remove spaces around hyphens
-    text = re.sub(r' +-+ ', '-', text)
-    
-    return text.strip()
+    """Normalize horizontal whitespace line-by-line without stripping newlines."""
+    if not text:
+        return ""
+    out_lines = []
+    for line in text.splitlines():
+        line = re.sub(r"[ \t]+", " ", line)
+        line = re.sub(r" +([.,!?;:])", r"\1", line)
+        line = re.sub(r" +-+ ", "-", line)
+        stripped = line.strip()
+        if stripped:
+            out_lines.append(stripped)
+    return "\n".join(out_lines)
 
 
 def merge_hyphenated_words(text: str) -> str:
-    """Merge words that were split by line breaks with hyphens."""
-    text = re.sub(r'(\w+)-\s+(\w+)', r'\1\2', text)
-    return text
+    """Merge words split across line breaks by trailing hyphens."""
+    if not text:
+        return ""
+    return re.sub(r"([A-Za-z]+)-\s*\n\s*([A-Za-z]+)", r"\1\2", text)
+
+
+def _match_case(original: str, replacement: str) -> str:
+    """Preserve capitalization style of original token."""
+    if original.isupper():
+        return replacement.upper()
+    if original.istitle():
+        return replacement.capitalize()
+    return replacement
 
 
 def correct_spelling(text: str) -> str:
-    """
-    Correct spelling in OCR text.
-    
-    Args:
-        text (str): OCR output text
-        
-    Returns:
-        str: Text with spelling corrections
-    """
-    if not text:
-        return ""
-
-    if not SPELL_AVAILABLE:
-        return text
+    """Spellcheck lowercase/mixed-case alphabetic tokens while preserving punctuation & acronyms."""
+    if not text or not SPELL_AVAILABLE or spell is None:
+        return text or ""
 
     try:
-        words = text.split()
-        corrected_words = []
-        
-        for word in words:
-            # Skip words with punctuation, numbers, very short words, or uppercase acronyms
-            if len(word) < 3 or not word.isalpha() or word.isupper():
-                corrected_words.append(word)
-                continue
-            
-            # Find the best correction
-            correction = spell.correction(word)
-            if correction and correction != word:
-                logger.debug(f"Spelling correction: {word} -> {correction}")
-                corrected_words.append(correction)
-            else:
-                corrected_words.append(word)
-        
-        return ' '.join(corrected_words)
-    except Exception as e:
-        logger.warning(f"Spell correction failed: {e}")
+        out_lines = []
+        for line in text.splitlines():
+            corrected_tokens = []
+            for token in line.split(" "):
+                if not token:
+                    continue
+                match = _PUNCT_EDGE_RE.match(token)
+                if not match:
+                    corrected_tokens.append(token)
+                    continue
+                prefix, core, suffix = match.groups()
+                # Skip short words, numbers, acronyms, and non-alpha tokens
+                if len(core) < 3 or not core.isalpha() or core.isupper():
+                    corrected_tokens.append(token)
+                    continue
+
+                lower_core = core.lower()
+                if lower_core in spell:
+                    corrected_tokens.append(token)
+                    continue
+
+                correction = spell.correction(lower_core)
+                if correction and correction != lower_core:
+                    fixed = _match_case(core, correction)
+                    corrected_tokens.append(f"{prefix}{fixed}{suffix}")
+                else:
+                    corrected_tokens.append(token)
+            out_lines.append(" ".join(corrected_tokens))
+        return "\n".join(out_lines)
+    except Exception as exc:
+        logger.warning("Spell correction failed: %s", exc)
         return text
 
 
-def enhance_text_quality(text: str) -> str:
-    """
-    Apply all text enhancement steps.
-    
-    Args:
-        text (str): Raw OCR text
-        
-    Returns:
-        str: Enhanced text
-    """
+def enhance_text_quality(text: str, enable_spellcheck: bool = True) -> str:
+    """Apply full postprocessing chain while preserving line structure."""
     if not text:
         return ""
-    
-    logger.info("Enhancing text quality...")
-    
-    # Step 1: Fix common OCR errors
-    text = fix_common_ocr_errors(text)
-    logger.debug("Fixed common OCR errors")
-    
-    # Step 2: Merge hyphenated words
+
     text = merge_hyphenated_words(text)
-    logger.debug("Merged hyphenated words")
-    
-    # Step 3: Normalize whitespace
+    text = fix_common_ocr_errors(text)
     text = normalize_whitespace(text)
-    logger.debug("Normalized whitespace")
-    
-    # Step 4: Correct spelling
-    text = correct_spelling(text)
-    logger.debug("Corrected spelling")
-    
-    # Step 5: Clean final text
-    text = clean_text(text)
-    logger.debug("Cleaned final text")
-    
-    logger.info("Text enhancement complete")
+    if enable_spellcheck:
+        text = correct_spelling(text)
+    text = clean_text(text, preserve_lines=True)
     return text
+
+
+def enhance_with_raw(text: str, enable_spellcheck: bool = True) -> Tuple[str, str]:
+    """Return `(raw_cleaned, enhanced)` tuple for transparent UI comparison."""
+    raw_clean = clean_text(normalize_whitespace(text), preserve_lines=True)
+    enhanced = enhance_text_quality(text, enable_spellcheck=enable_spellcheck)
+    return raw_clean, enhanced

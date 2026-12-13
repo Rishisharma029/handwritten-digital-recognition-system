@@ -24,6 +24,7 @@ dist/
 
 .env
 .env.*
+!.env.example
 backend/.env
 frontend/.env
 
@@ -88,6 +89,9 @@ outputs/txt/*
 outputs/json/*
 !outputs/json/README.md
 
+outputs/md/*
+!outputs/md/README.md
+
 outputs/extracted_text/*
 !outputs/extracted_text/README.md
 
@@ -97,6 +101,9 @@ outputs/extracted_text/*
 
 data/processed/*
 !data/processed/README.md
+
+data/uploads/*
+!data/uploads/README.md
 
 # ==================================================
 # Raw Dataset
@@ -273,3 +280,8 @@ lightning_logs/
 
 !README.md
 !LICENSE
+
+# Testing & Coverage
+.pytest_cache/
+.coverage
+htmlcov/

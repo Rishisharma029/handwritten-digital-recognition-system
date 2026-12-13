@@ -1,47 +1,43 @@
-version: "3.9"
-
 services:
-
   backend:
     build:
       context: .
       dockerfile: Dockerfile
     container_name: hdr_backend
-    restart: always
-
+    restart: unless-stopped
     ports:
       - "8000:8000"
-
     volumes:
-      - .:/app
       - ./data:/app/data
       - ./outputs:/app/outputs
       - ./trained_models:/app/trained_models
-
+      - hf_cache:/root/.cache/huggingface
     environment:
-      DATABASE_URL: postgresql://postgres:password@db:5432/handwritten_db
-      PYTHONUNBUFFERED: 1
-
+      DATABASE_URL: postgresql+psycopg2://postgres:password@db:5432/handwritten_db
+      CORS_ORIGINS: http://localhost:5173,http://localhost:4173
+      PYTHONUNBUFFERED: "1"
     depends_on:
-      - db
+      db:
+        condition: service_healthy
 
   db:
-    image: postgres:16
-
+    image: postgres:16-alpine
     container_name: hdr_postgres
-
-    restart: always
-
+    restart: unless-stopped
     environment:
       POSTGRES_DB: handwritten_db
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: password
-
     ports:
       - "5432:5432"
-
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d handwritten_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
     volumes:
       - postgres_data:/var/lib/postgresql/data
 
 volumes:
   postgres_data:
+  hf_cache:

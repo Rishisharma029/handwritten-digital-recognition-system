@@ -1,49 +1,46 @@
-"""Backend entrypoint for the handwritten digital recognition system."""
+"""FastAPI backend entrypoint for the Handwritten Digital Recognition System."""
+import logging
 import os
 import sys
-import logging
+from contextlib import asynccontextmanager
 from pathlib import Path
-
-# Add project root to Python path
-project_root = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(project_root))
-
-# Configure logging
-logging.basicConfig(
-    level=logging.INFO,
-    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s',
-    handlers=[
-        logging.StreamHandler(sys.stdout)
-    ]
-)
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+project_root = Path(__file__).resolve().parents[1]
+if str(project_root) not in sys.path:
+    sys.path.insert(0, str(project_root))
+
 from backend.api.export import router as export_router
+from backend.api.health import router as health_router
 from backend.api.history import router as history_router
 from backend.api.recognize import router as recognize_router
 from backend.api.upload import router as upload_router
-from backend.database.database import engine
-from backend.database.models import Base
-from backend.utils.constants import API_DESCRIPTION, API_TITLE, API_VERSION, DIRECTORIES
+from backend.database.database import init_db
+from backend.utils.constants import (
+    API_DESCRIPTION,
+    API_TITLE,
+    API_VERSION,
+    DIRECTORIES,
+    LOG_LEVEL,
+)
 
-# ==========================================
-# Create Required Directories
-# ==========================================
+logging.basicConfig(
+    level=getattr(logging, LOG_LEVEL.upper(), logging.INFO),
+    format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
+    handlers=[logging.StreamHandler(sys.stdout)],
+)
 
-for directory in DIRECTORIES:
-    os.makedirs(directory, exist_ok=True)
 
-# ==========================================
-# Create Database Tables
-# ==========================================
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    """Ensure required storage directories and database tables exist on startup."""
+    for directory in DIRECTORIES:
+        os.makedirs(directory, exist_ok=True)
+    init_db()
+    yield
 
-Base.metadata.create_all(bind=engine)
-
-# ==========================================
-# FastAPI Application
-# ==========================================
 
 app = FastAPI(
     title=API_TITLE,
@@ -51,55 +48,37 @@ app = FastAPI(
     description=API_DESCRIPTION,
     docs_url="/docs",
     redoc_url="/redoc",
+    lifespan=lifespan,
 )
 
-# ==========================================
-# CORS
-# ==========================================
+cors_origins_env = os.getenv("CORS_ORIGINS", "*").strip()
+allow_origins = (
+    ["*"]
+    if cors_origins_env == "*"
+    else [o.strip() for o in cors_origins_env.split(",") if o.strip()]
+)
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
+    allow_origins=allow_origins,
+    allow_credentials=(allow_origins != ["*"]),
     allow_methods=["*"],
     allow_headers=["*"],
 )
 
-# ==========================================
-# Health Check
-# ==========================================
 
 @app.get("/", tags=["Root"])
 async def root():
+    """Return basic service status and API version."""
     return {
         "success": True,
         "message": "Handwritten Digital Recognition API is running.",
         "version": API_VERSION,
+        "docs": "/docs",
     }
 
 
-@app.get("/health", tags=["Health"])
-async def health():
-    return {
-        "status": "healthy",
-        "database": "connected",
-        "api": "online",
-    }
-
-
-@app.get("/api/v1/health", tags=["Health"])
-async def health_v1():
-    return {
-        "status": "healthy",
-        "database": "connected",
-        "api": "online",
-    }
-
-
-# ==========================================
-# Register Routers
-# ==========================================
-
+app.include_router(health_router)
 app.include_router(upload_router, prefix="/api/v1")
 app.include_router(recognize_router, prefix="/api/v1")
 app.include_router(export_router, prefix="/api/v1")

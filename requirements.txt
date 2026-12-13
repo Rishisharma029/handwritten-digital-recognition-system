@@ -1,93 +1,71 @@
 # ==========================
-# CORE
+# CORE & NUMERIC
 # ==========================
-numpy
-pandas
-scipy
+numpy>=1.26.0
+pandas>=2.2.0
+scipy>=1.12.0
 
 # ==========================
 # COMPUTER VISION
 # ==========================
-opencv-python
-Pillow
-scikit-image
+opencv-python>=4.9.0
+Pillow>=10.3.0
+scikit-image>=0.22.0
+imutils>=0.5.4
 
 # ==========================
-# OCR
+# OCR ENGINES
 # ==========================
-easyocr
-pytesseract
-paddleocr
+easyocr>=1.7.1
+pytesseract>=0.3.10
+paddleocr>=2.7.3
 
 # ==========================
-# DEEP LEARNING
+# DEEP LEARNING (TrOCR)
 # ==========================
-torch
-torchvision
-torchaudio
-transformers
-accelerate
-sentencepiece
-tokenizers
+torch>=2.2.0
+torchvision>=0.17.0
+transformers>=4.41.0
+accelerate>=0.30.0
+sentencepiece>=0.2.0
+tokenizers>=0.19.0
 
 # ==========================
-# DOCUMENT PROCESSING
+# DOCUMENT & EXPORT
 # ==========================
-pdf2image
-pymupdf
-python-docx
-reportlab
+pymupdf>=1.24.0
+pdf2image>=1.17.0
+python-docx>=1.1.0
+reportlab>=4.2.0
 
 # ==========================
-# IMAGE UTILITIES
+# POSTPROCESSING & NLP
 # ==========================
-imutils
+pyspellchecker>=0.8.1
 
 # ==========================
-# SPELL CHECK & NLP
+# WEB API & DATABASE
 # ==========================
-nltk
-textblob
-pyspellchecker
+fastapi>=0.115.0
+uvicorn[standard]>=0.30.0
+python-multipart>=0.0.9
+pydantic>=2.7.0
+pydantic-settings>=2.2.0
+sqlalchemy>=2.0.30
+alembic>=1.13.0
+psycopg2-binary>=2.9.9
+python-dotenv>=1.0.1
+requests>=2.32.0
 
 # ==========================
-# WEB API
+# LOGGING & CLI
 # ==========================
-fastapi
-uvicorn
-python-multipart
-pydantic
-
-# ==========================
-# DATABASE
-# ==========================
-sqlalchemy
-alembic
-
-# ==========================
-# AUTHENTICATION
-# ==========================
-python-jose
-passlib[bcrypt]
-
-# ==========================
-# ENVIRONMENT
-# ==========================
-python-dotenv
-
-# ==========================
-# HTTP REQUESTS
-# ==========================
-requests
-
-# ==========================
-# UTILITIES
-# ==========================
-tqdm
-rich
-loguru
+tqdm>=4.66.0
+rich>=13.7.0
 
 # ==========================
 # TESTING
 # ==========================
-pytest
+pytest>=8.2.0
+pytest-cov>=5.0.0
+httpx>=0.27.0

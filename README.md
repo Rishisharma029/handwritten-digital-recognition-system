@@ -1,64 +1,64 @@
-# 🖊️ Handwritten Digital Recognition System (HDRS)
+# 🖊️ Handwritten Digital Recognition System (HDRS v2.0)
 
 [![MIT License](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![FastAPI](https://img.shields.io/badge/Backend-FastAPI-009688.svg?style=flat&logo=fastapi)](https://fastapi.tiangolo.com)
-[![React](https://img.shields.io/badge/Frontend-React-61DAFB.svg?style=flat&logo=react)](https://react.dev)
+[![React](https://img.shields.io/badge/Frontend-React%2018-61DAFB.svg?style=flat&logo=react)](https://react.dev)
 [![PyTorch](https://img.shields.io/badge/DL-PyTorch-EE4C2C.svg?style=flat&logo=pytorch)](https://pytorch.org)
 [![HuggingFace](https://img.shields.io/badge/%F0%9F%A4%97-Hugging%20Face-orange.svg)](https://huggingface.co/microsoft/trocr-base-handwritten)
 [![Vite](https://img.shields.io/badge/Build-Vite-646CFF.svg?style=flat&logo=vite)](https://vitejs.dev)
+[![Live Demo](https://img.shields.io/badge/Live-GitHub%20Pages-success.svg)](https://rishisharma029.github.io/handwritten-digital-recognition-system/)
 
-An AI-powered, full-stack Optical Character Recognition (OCR) platform specifically designed and optimized to convert handwritten notes, assignments, documents, journals, and notice boards into editable, searchable, and exportable digital text.
+An AI-powered, full-stack Optical Character Recognition (OCR) platform engineered to convert handwritten notes, cursive documents, multi-page PDFs, camera captures, and printed scans into editable, searchable, and exportable digital text.
 
-Unlike standard printed-text OCR applications, HDRS combines **Microsoft's Vision-Transformer-based TrOCR model** with a custom **vertical center-density line segmentation** pipeline and a contextual spelling-corrector to transcribe complex, multi-line handwritten records.
+**Version 2.0** adds batched TrOCR decoding with calibrated token-probability confidence scores, EXIF auto-orientation, morphological shadow removal, multi-page PDF support, optional Vision LLM integration (Gemini / OpenAI), interactive line bounding-box inspection, Dark/Light themes, and a zero-server **In-Browser WebAssembly OCR fallback (`tesseract.js`)** so the live GitHub Pages app works standalone out of the box.
 
 ---
 
 ## 🗺️ System Architecture
 
-The following diagram illustrates the end-to-end data flow of the system:
-
 ```mermaid
 graph TD
-    User[React Frontend - Vite] -->|1. Uploads Image & Selects Engine| API[FastAPI /api/v1/recognize]
-    API -->|2. Validate Name, Size & Ext| Val[Validators]
-    API -->|3. Load & Scale to 1000px height| Scale[Image Loader]
-    Scale -->|4. Detect Word BBoxes| EasyOCR[EasyOCR CRAFT Detector]
-    EasyOCR -->|5. Filter conf < 0.11| Filter[Noise Filter]
-    Filter -->|6. Project Centers & Smooth| Den[Vertical Center-Density Clustering]
-    Den -->|7. Split at Valleys| Valley[Valley Line Segmenter]
-    Valley -->|8. Crop Original Image| Crop[Line-Strips Crops]
-    Crop -->|9. Contrast CLAHE & Denoise| Pre[Line Preprocessing]
-    Pre -->|10. Sequence Generation| TrOCR[Microsoft TrOCR Model]
-    TrOCR -->|11. Spelling Check & Preserve Acronyms| Spell[Postprocessing]
-    Spell -->|12. Save Metadata| DB[(SQLite Database)]
-    Spell -->|13. Generate Document| Export[Export Module]
-    Export -->|14. Return File & Text| User
+    User[React 18 + Vite UI] -->|Online Backend| API[FastAPI /api/v1/recognize]
+    User -->|Offline / GitHub Pages| WASM[Tesseract.js WASM Browser OCR]
+    API -->|1. Sanitize & Validate| Val[Validators]
+    API -->|2. EXIF Transpose & Multi-Page PDF| Loader[Image & PDF Loader]
+    Loader -->|3. Shadow Removal & Deskew| Pre[CV Preprocessing]
+    Pre -->|4. Select Engine| Mgr[Engine Manager]
+    Mgr --> TrOCR[TrOCR Base / Large + Line Segmenter]
+    Mgr --> Easy[EasyOCR Engine]
+    Mgr --> Paddle[PaddleOCR v2/v3 Engine]
+    Mgr --> Tess[Tesseract Engine]
+    Mgr --> VLM[Vision LLM - Gemini / OpenAI]
+    TrOCR & Easy & Paddle & Tess & VLM -->|5. Hyphen Merge & Spellcheck| Post[Postprocessing & Confidence]
+    Post -->|6. Persist Metadata & Text| DB[(SQLite / PostgreSQL)]
+    Post -->|7. Boxes + Raw + Clean JSON| User
+    User -->|8. Export Report| Export[PDF / DOCX / MD / TXT / JSON]
 ```
 
 ---
 
-## 🧬 Custom Line Segmentation Algorithm
+## 🧬 Dual-Stage Line Segmentation Pipeline
 
-Microsoft's `trocr-base-handwritten` model is trained exclusively on images of single text lines. If a full multi-line page is fed directly into it, the model fails and outputs repetitive characters (like `o o o o o` or `0 0 0`). 
-
-To solve this, HDRS implements a **Vertical Center-Density Valley Clustering** algorithm:
+Microsoft's `trocr-base-handwritten` and `trocr-large-handwritten` models are trained on single text lines. Feeding an unsegmented full page causes attention drift and repetitive hallucinations (`o o o o`). HDRS solves this with a two-stage pipeline:
 
 ```mermaid
 graph TD
-    Raw[EasyOCR Word-level Detections] -->|Filter out conf < 0.11| Filtered[Filtered Word Boxes]
-    Filtered -->|Compute Cy = y_min + y_max / 2| Centers[Word Center-y Points]
-    Centers -->|Map to 1D Array of height 1000| Hist[Vertical Center Histogram]
-    Hist -->|Gaussian Smooth sigma=12| Smoothed[Smoothed Density Curve]
-    Smoothed -->|Detect Local Minima| Valleys[Valleys / Line Separators]
-    Valleys -->|Slice original 12MP Image| Crops[Clean Horizontal Line Crops]
-    Crops -->|Denoise & CLAHE| Pre[Preprocessed Line Images]
-    Pre -->|TrOCR Sequence Inference| Text[Line-by-Line Extracted Text]
+    Img[Deskewed High-Res Page] -->|Stage 1| Craft[EasyOCR CRAFT Word Detector]
+    Craft -->|Filter conf >= 0.11| Centers[Compute Word Center-Y & Median Height]
+    Centers -->|Adaptive Gaussian Smooth| Valleys[Split at Local Density Valleys]
+    Img -->|Stage 2 Fallback| Proj[Horizontal Ink-Projection Profile]
+    Valleys & Proj -->|Crop Original Image + Padding| Crops[High-Res Line Strips]
+    Crops -->|Morphological Shadow Removal + CLAHE| CleanLines[Preprocessed Line Crops]
+    CleanLines -->|Batched Beam Search num_beams=4| Gen[TrOCR Batched Generation]
+    Gen -->|Transition Scores exp mean logprob| Conf[Calibrated Confidence + Text]
 ```
 
-### Key Advantages:
-1. **No Chaining Leakage**: By checking vertical center density peaks, the algorithm never chains adjacent lines together even if words have large vertical ascenders (like `h`, `t`, `l`) or descenders (like `g`, `y`, `p`).
-2. **Layout Agnostic**: Works perfectly on left-aligned, right-aligned, or center-aligned layouts (like poems or notice boards).
-3. **High Resolution Crops**: Bounding boxes are scaled back to the original 12 Megapixel high-resolution image before cropping, ensuring TrOCR receives high-quality pixel data.
+### Key Advances in v2.0
+1. **Batched Inference & Beam Search**: Processes line strips in batches (`batch_size=8`) with configurable beam search (`num_beams=4`) and `no_repeat_ngram_size=3`.
+2. **Calibrated Sequence Confidence**: Replaces static placeholder scores with `compute_transition_scores` geometric-mean token probabilities combined with lexical hallucination penalties.
+3. **EXIF & Shadow Correction**: Automatically fixes rotated smartphone photos via `ImageOps.exif_transpose` and eliminates uneven shadows via morphological paper-background division.
+4. **Multi-Page PDF Pipeline**: Renders and transcribes multi-page PDFs (configurable via `MAX_PDF_PAGES`) rather than stopping at page 1.
+5. **Interactive Frontend Inspector**: Displays clickable/hoverable bounding boxes directly on the uploaded scan, offers Raw vs. Cleaned comparison, inline text editing persisted via `PATCH /api/v1/history/{id}`, webcam capture, clipboard paste (`Ctrl+V`), batch queues, and built-in synthetic sample notes.
 
 ---
 
@@ -68,41 +68,51 @@ graph TD
 handwritten-digital-recognition-system/
 ├── .github/
 │   └── workflows/
-│       └── deploy.yml          # GitHub Actions deployment to GitHub Pages
+│       ├── ci.yml                # Backend pytest & frontend ESLint/Vite CI
+│       └── deploy.yml            # GitHub Pages automatic deployment
 ├── backend/
 │   ├── api/
-│   │   ├── export.py           # Document export router (PDF, DOCX, TXT, JSON)
-│   │   ├── history.py          # OCR History retrieval router
-│   │   └── recognize.py        # Core recognition and upload router
+│   │   ├── export.py             # PDF, DOCX, TXT, JSON & Markdown export endpoints
+│   │   ├── health.py             # /health, /api/v1/health/ready & /api/v1/engines
+│   │   ├── history.py            # History list, search, PATCH edit, delete endpoints
+│   │   ├── recognize.py          # Multi-engine & multi-page recognition endpoint
+│   │   └── upload.py             # Collision-safe document upload router
 │   ├── database/
-│   │   ├── database.py         # SQLAlchemy engine & session initialization
-│   │   └── models.py           # Document and OCRHistory database schemas
+│   │   ├── crud.py               # Atomic Document + OCRHistory CRUD helpers
+│   │   ├── database.py           # SQLite / PostgreSQL engine & safe migrations
+│   │   └── models.py             # SQLAlchemy Document & OCRHistory models
+│   ├── exports/                  # XML-safe PDF, DOCX, TXT, JSON & Markdown exporters
 │   ├── ocr/
-│   │   ├── confidence.py       # Heuristic and model confidence scorer
-│   │   ├── engine_manager.py   # Lazy engine loader (TrOCR, EasyOCR, Tesseract)
-│   │   ├── postprocessing.py   # Spelling checker & acronym preservation
-│   │   ├── preprocessing.py    # Classic image preprocessing filters
-│   │   └── trocr.py            # Line segmentation & TrOCR recognition loop
-│   ├── utils/
-│   │   ├── constants.py        # Directories, path settings, and constants
-│   │   ├── image_loader.py     # Image loading, conversion, and validation
-│   │   └── validators.py       # Safe input size, extension, & engine checkers
-│   └── app.py                  # FastAPI application setup and middleware
+│   │   ├── base.py               # Shared polygon-to-rect & reading-order line grouper
+│   │   ├── confidence.py         # Model probability + repetition-penalty scorer
+│   │   ├── engine_manager.py     # Lazy multi-engine orchestrator & page aggregator
+│   │   ├── easyocr_engine.py     # EasyOCR adapter
+│   │   ├── paddle_engine.py      # PaddleOCR v2/v3 compatible adapter
+│   │   ├── pipeline.py           # High-level OCRPipeline API
+│   │   ├── postprocessing.py     # Line-preserving cleaner & acronym-safe spellcheck
+│   │   ├── preprocessing.py      # Shadow removal, dark-ink deskew, CLAHE & threshold
+│   │   ├── tesseract_engine.py   # Tesseract line-grouped adapter
+│   │   ├── trocr.py              # Batched TrOCR + valley/projection segmentation
+│   │   └── vision_llm_engine.py  # Optional Gemini / OpenAI Vision OCR adapter
+│   ├── tests/                    # Automated pytest unit & API integration tests
+│   ├── utils/                    # Constants, EXIF/PDF loader, logger, validators
+│   └── app.py                    # FastAPI lifespan & router configuration
 ├── frontend/
+│   ├── public/                   # 404 SPA handler, robots.txt, sitemap.xml
 │   ├── src/
-│   │   ├── components/         # Reusable React components (Upload, Result, etc.)
-│   │   ├── pages/              # Upload, Results, History, Settings, About pages
-│   │   ├── services/           # Axios HTTP request configurations
-│   │   ├── utils/              # Client settings and localStorage handlers
-│   │   └── App.jsx             # React routing and main frame
-│   ├── vite.config.js          # Vite build config with dynamic base path
-│   └── package.json            # Node dependencies
-├── data/
-│   ├── uploads/                # Directory for uploaded images
-│   └── samples/                # Sample images for testing
-├── LICENSE                     # MIT License file
-├── CONTRIBUTING.md             # Project contribution guidelines
-└── requirements.txt            # Python dependencies
+│   │   ├── components/           # Navbar, Sidebar, BoundingBoxOverlay, CameraModal, etc.
+│   │   ├── pages/                # Home, Upload, Results, History, Settings, About
+│   │   ├── services/             # Dynamic API client, Tesseract.js WASM OCR, Export
+│   │   └── utils/                # Dual-theme settings store & sample note generator
+│   ├── eslint.config.js          # ESLint 9 flat configuration
+│   └── vite.config.js            # Vite 7 config with GH Pages base handling
+├── docs/                         # API reference, architecture & user manual
+├── .env.example                  # Backend configuration template
+├── Dockerfile                    # Production Python 3.11 container
+├── docker-compose.yml            # FastAPI + PostgreSQL 16 compose stack
+├── LICENSE                       # MIT License
+├── CONTRIBUTING.md               # Contribution guide
+└── requirements.txt              # Python dependencies
 ```
 
 ---
@@ -110,73 +120,65 @@ handwritten-digital-recognition-system/
 ## ⚙️ Local Installation & Running
 
 ### Prerequisites
-- Python 3.10+
-- Node.js 18+ (with npm)
-- Tesseract OCR (Optional: Only if using Tesseract engine)
+- **Python 3.11+**
+- **Node.js 20+** (with npm)
+- **Tesseract OCR** (optional, for the backend Tesseract engine)
 
-### 1. Set Up Backend (FastAPI)
-1. Navigate to the project root and create a virtual environment:
-   ```bash
-   python -m venv .venv
-   ```
-2. Activate the virtual environment:
-   - **Windows (CMD/PowerShell)**:
-     ```powershell
-     .venv\Scripts\activate
-     ```
-   - **macOS/Linux**:
-     ```bash
-     source .venv/bin/activate
-     ```
-3. Install the dependencies:
-   ```bash
-   pip install -r requirements.txt
-   ```
-4. Start the FastAPI server:
-   ```bash
-   python -m uvicorn backend.app:app --port 8000 --reload
-   ```
-   The backend will be serving at `http://127.0.0.1:8000`.
+### 1. Backend (FastAPI)
+```bash
+python -m venv .venv
+# Windows:
+.venv\Scripts\activate
+# macOS/Linux:
+source .venv/bin/activate
 
-### 2. Set Up Frontend (React + Vite)
-1. Navigate to the `frontend` folder:
-   ```bash
-   cd frontend
-   ```
-2. Install npm dependencies:
-   ```bash
-   npm install
-   ```
-3. Start the Vite dev server:
-   ```bash
-   npm run dev
-   ```
-   Open `http://localhost:5173` in your web browser.
+pip install -r requirements.txt
+cp .env.example .env  # Optional: configure PostgreSQL, offline mode, or Vision LLM keys
+python -m uvicorn backend.app:app --port 8000 --reload
+```
+Backend API docs will be available at `http://127.0.0.1:8000/docs`.
 
----
+### 2. Frontend (React + Vite)
+```bash
+cd frontend
+npm install
+npm run dev
+```
+Open `http://localhost:5173` in your browser.
 
-## 🚀 Speeding Up Startup: Running Offline
-By default, Hugging Face performs an online check to verify if the local cached version of `microsoft/trocr-base-handwritten` is up to date. This can block backend startup for several minutes if filesystem latency is present.
-
-To bypass this check and load models in **under 1.5 seconds**, configure offline mode by adding this to your environment variables or a `.env` file:
-```env
-HF_HUB_OFFLINE=1
+### 3. Docker Compose (FastAPI + PostgreSQL 16)
+```bash
+docker compose up --build
 ```
 
 ---
 
-## 🌐 Automatic Deployment (GitHub Pages)
+## 🧪 Running Tests & Linting
 
-The React Vite frontend is configured with a GitHub Actions workflow `.github/workflows/deploy.yml` that builds the application and deploys it to the `gh-pages` branch on every push to `main`. 
+### Backend Tests
+```bash
+pytest -v backend/tests
+```
 
-Vite dynamically adjusts the base URL to `/handwritten-digital-recognition-system/` during the production build to ensure asset URLs resolve correctly on GitHub Pages.
+### Frontend Lint & Build
+```bash
+cd frontend
+npm run lint
+npm run build
+```
+
+---
+
+## 🚀 Speeding Up Startup: Offline Mode
+
+Once `microsoft/trocr-base-handwritten` is cached locally, set `HF_HUB_OFFLINE=1` in `.env` to bypass Hugging Face Hub version checks and load models in under 2 seconds.
 
 ---
 
 ## 🤝 Contributing
-Contributions are highly welcomed! Please read our [CONTRIBUTING.md](CONTRIBUTING.md) to understand coding standards, branching strategies, and how to submit pull requests.
 
----
+Contributions are welcome! Please read [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request.
 
 ## 📄 License
-This project is licensed under the terms of the [MIT License](LICENSE).
+
+Licensed under the [MIT License](LICENSE).

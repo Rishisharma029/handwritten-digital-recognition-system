@@ -1,25 +1,19 @@
 """JSON export functionality."""
 import json
-import os
-from datetime import datetime
 import logging
+from datetime import datetime
+
+from backend.exports.base import normalize_confidence_ratio, safe_output_path
 
 logger = logging.getLogger(__name__)
 
 
 class JSONExporter:
-    """Export OCR results to JSON format."""
-    
-    def __init__(self, output_dir: str = "outputs/json"):
-        """
-        Initialize JSON exporter.
-        
-        Args:
-            output_dir (str): Output directory for JSON files
-        """
+    """Export OCR results to structured UTF-8 JSON."""
+
+    def __init__(self, output_dir: str = "outputs/json") -> None:
         self.output_dir = output_dir
-        os.makedirs(self.output_dir, exist_ok=True)
-    
+
     def export(
         self,
         filename: str,
@@ -27,40 +21,30 @@ class JSONExporter:
         confidence: float,
         engine: str = "TrOCR",
         language: str = "English",
-        metadata: dict = None
+        metadata: dict = None,
     ) -> str:
-        """
-        Export OCR result to JSON file.
-        
-        Args:
-            filename (str): Original filename
-            extracted_text (str): Recognized text
-            confidence (float): Confidence score
-            engine (str): OCR engine used
-            language (str): Language detected
-            metadata (dict): Additional metadata
-            
-        Returns:
-            str: Path to exported file
-        """
-        data = {
+        """Write OCR output and metadata as formatted JSON."""
+        output_path = safe_output_path(self.output_dir, filename, ".json")
+        conf_ratio = normalize_confidence_ratio(confidence)
+        text = extracted_text or ""
+
+        payload = {
             "filename": filename,
             "engine": engine,
             "language": language,
-            "confidence": confidence,
+            "confidence": round(conf_ratio * 100.0, 2),
             "timestamp": datetime.now().isoformat(),
-            "text": extracted_text,
-            "metadata": metadata or {}
+            "stats": {
+                "characters": len(text),
+                "words": len(text.split()),
+                "lines": len([ln for ln in text.splitlines() if ln.strip()]),
+            },
+            "text": text,
+            "metadata": metadata or {},
         }
-        
-        json_filename = os.path.splitext(filename)[0] + ".json"
-        output_path = os.path.join(self.output_dir, json_filename)
-        
-        try:
-            with open(output_path, "w", encoding="utf-8") as file:
-                json.dump(data, file, indent=4, ensure_ascii=False)
-            logger.info(f"JSON exported to {output_path}")
-            return output_path
-        except Exception as e:
-            logger.error(f"Error exporting JSON: {e}")
-            raise
+
+        with open(output_path, "w", encoding="utf-8") as file:
+            json.dump(payload, file, indent=2, ensure_ascii=False)
+
+        logger.info("JSON exported to %s", output_path)
+        return output_path

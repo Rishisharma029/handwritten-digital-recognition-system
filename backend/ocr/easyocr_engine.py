@@ -1,137 +1,74 @@
-"""EasyOCR engine placeholder."""
-import os
-import cv2
-import easyocr
+"""EasyOCR engine adapter with reading-order line reconstruction and standardized output."""
+from typing import Any, Dict, List, Optional
 import numpy as np
+
+try:
+    import easyocr
+except ImportError:  # pragma: no cover
+    easyocr = None
+
+from backend.ocr.base import group_rects_into_lines, load_bgr_from_path, polygon_to_rect
+from backend.ocr.postprocessing import enhance_text_quality
+from backend.ocr.preprocessing import preprocess_image
 
 
 class EasyOCREngine:
+    """EasyOCR text detection and recognition engine."""
 
-    def __init__(
-        self,
-        languages=None,
-        gpu=False
-    ):
-
-        if languages is None:
-            languages = ["en"]
-
-        self.reader = easyocr.Reader(
-            languages,
-            gpu=gpu
-        )
-
-    # -------------------------------------
-    # Image Preprocessing
-    # -------------------------------------
-
-    def preprocess(self, image):
-
-        gray = cv2.cvtColor(
-            image,
-            cv2.COLOR_BGR2GRAY
-        )
-
-        gray = cv2.GaussianBlur(
-            gray,
-            (3, 3),
-            0
-        )
-
-        thresh = cv2.adaptiveThreshold(
-            gray,
-            255,
-            cv2.ADAPTIVE_THRESH_GAUSSIAN_C,
-            cv2.THRESH_BINARY,
-            11,
-            2
-        )
-
-        return thresh
-
-    # -------------------------------------
-    # OCR from Image Path
-    # -------------------------------------
+    def __init__(self, languages: Optional[List[str]] = None, gpu: bool = False) -> None:
+        if easyocr is None:
+            raise ImportError("EasyOCR requires the 'easyocr' package. Install with: pip install easyocr")
+        self.languages = languages or ["en"]
+        self.reader = easyocr.Reader(self.languages, gpu=gpu)
 
     def recognize_image(
         self,
-        image_path
-    ):
-
-        if not os.path.exists(image_path):
-            raise FileNotFoundError(image_path)
-
-        image = cv2.imread(image_path)
-
-        if image is None:
-            raise ValueError("Unable to load image.")
-
-        processed = self.preprocess(image)
-
-        results = self.reader.readtext(processed)
-
-        return self.parse_results(results)
-
-    # -------------------------------------
-    # OCR from NumPy Image
-    # -------------------------------------
+        image_path: str,
+        spell_check: bool = True,
+        preprocess_mode: str = "handwriting",
+    ) -> Dict[str, Any]:
+        """Run EasyOCR on an image path."""
+        image = load_bgr_from_path(image_path)
+        return self.recognize_array(
+            image, spell_check=spell_check, preprocess_mode=preprocess_mode
+        )
 
     def recognize_array(
         self,
-        image
-    ):
-
-        processed = self.preprocess(image)
-
+        image: np.ndarray,
+        spell_check: bool = True,
+        preprocess_mode: str = "handwriting",
+    ) -> Dict[str, Any]:
+        """Run EasyOCR on a BGR or grayscale numpy image array."""
+        processed = preprocess_image(image, mode=preprocess_mode, deskew=True)
+        # EasyOCR benefits from RGB input; preprocess_image returns RGB when handwriting/printed
         results = self.reader.readtext(processed)
+        return self.parse_results(results, spell_check=spell_check)
 
-        return self.parse_results(results)
-
-    # -------------------------------------
-    # Parse OCR Output
-    # -------------------------------------
-
-    def parse_results(
-        self,
-        results
-    ):
-
-        text = []
-
-        confidence_scores = []
-
-        bounding_boxes = []
+    def parse_results(self, results: list, spell_check: bool = True) -> Dict[str, Any]:
+        """Convert raw EasyOCR detections into standardized line-ordered output."""
+        boxes: List[Dict[str, Any]] = []
+        confidences: List[float] = []
 
         for detection in results:
+            bbox, detected_text, conf = detection[0], detection[1], float(detection[2])
+            if not detected_text or not str(detected_text).strip():
+                continue
+            rect = polygon_to_rect(bbox)
+            conf_pct = round(max(0.0, min(100.0, conf * 100.0)), 2)
+            boxes.append({**rect, "text": detected_text.strip(), "confidence": conf_pct})
+            confidences.append(conf_pct)
 
-            bbox = detection[0]
-            detected_text = detection[1]
-            confidence = detection[2]
-
-            text.append(detected_text)
-
-            confidence_scores.append(confidence)
-
-            bounding_boxes.append(bbox)
-
-        average_confidence = (
-            sum(confidence_scores) / len(confidence_scores)
-            if confidence_scores
-            else 0
-        )
+        raw_text, line_entries = group_rects_into_lines(boxes)
+        enhanced_text = enhance_text_quality(raw_text, enable_spellcheck=spell_check)
+        avg_conf = round(sum(confidences) / len(confidences), 2) if confidences else 0.0
 
         return {
-
             "engine": "EasyOCR",
-
-            "text": "\n".join(text),
-
-            "confidence": round(
-                average_confidence * 100,
-                2
-            ),
-
-            "boxes": bounding_boxes,
-
-            "detections": len(text)
+            "text": enhanced_text or raw_text,
+            "raw_text": raw_text,
+            "confidence": avg_conf,
+            "boxes": line_entries,
+            "lines": line_entries,
+            "detections": len(line_entries),
         }
